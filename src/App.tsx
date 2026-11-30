@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { MessageCircle, ArrowUp } from 'lucide-react';
+import { ArrowUp } from 'lucide-react';
 import { Navbar } from './components/Navbar.js';
 import { HeroSection } from './components/HeroSection.js';
 import { BrandTaglineStrip } from './components/BrandTaglineStrip.js';
@@ -107,33 +107,19 @@ export default function App() {
           onOpenAdmin={openAdmin}
         />
 
-        {/* Floating WhatsApp Quick Action Button */}
-        <aside aria-label="Floating Actions">
-          <a
-            href="https://wa.me/918307481063?text=Hi%20Divire%20Ads%20TV,%20I'd%20like%20to%20grow%20my%20brand!"
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Direct WhatsApp Chat with Divire Ads TV"
-            className="fixed bottom-6 right-6 z-40 bg-[#25D366] hover:bg-[#20ba59] text-white p-3.5 rounded-full shadow-xl hover:shadow-2xl transition-all duration-200 hover:scale-105 active:scale-95 flex items-center justify-center group focus-visible:outline-hidden focus-visible:ring-4 focus-visible:ring-[#25D366]/40"
-          >
-            <MessageCircle className="w-6 h-6 fill-white" />
-            <span className="max-w-0 overflow-hidden group-hover:max-w-xs transition-all duration-300 ease-in-out whitespace-nowrap text-xs font-bold pl-0 group-hover:pl-2">
-              Chat on WhatsApp
-            </span>
-          </a>
-
-          {/* Floating Scroll To Top Button */}
-          {showScrollTop && (
+        {/* Floating Scroll To Top Button */}
+        {showScrollTop && (
+          <aside aria-label="Floating Actions">
             <button
               type="button"
               onClick={scrollToTop}
               aria-label="Scroll to top of page"
-              className="fixed bottom-22 right-7 z-40 bg-white/90 hover:bg-white text-neutral-700 hover:text-[#28651B] p-2.5 rounded-full shadow-md border border-neutral-200 transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer backdrop-blur-xs"
+              className="fixed bottom-20 right-6 z-40 bg-white hover:bg-neutral-50 text-neutral-700 hover:text-[#28651B] p-2.5 rounded-full shadow-md border border-neutral-200 transition-colors duration-200 active:scale-95 cursor-pointer"
             >
               <ArrowUp className="w-4 h-4" />
             </button>
-          )}
-        </aside>
+          </aside>
+        )}
 
         {/* Legal Modals (Privacy Policy / Terms of Service) */}
         <LegalModals

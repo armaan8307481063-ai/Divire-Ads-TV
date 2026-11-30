@@ -777,7 +777,7 @@ export const ContentManagementTab: React.FC<ContentManagementTabProps> = ({ toke
 
       {/* SERVICE EDIT MODAL */}
       {serviceModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
           <div className="bg-white dark:bg-neutral-800 w-full max-w-md rounded-3xl p-6 shadow-2xl border border-neutral-200 dark:border-neutral-700 space-y-4">
             <h3 className="text-base font-bold text-neutral-900 dark:text-white">
               {serviceModal.title ? 'Edit Service' : 'Add New Service'}
@@ -836,7 +836,7 @@ export const ContentManagementTab: React.FC<ContentManagementTabProps> = ({ toke
 
       {/* PORTFOLIO EDIT MODAL */}
       {portfolioModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
           <div className="bg-white dark:bg-neutral-800 w-full max-w-md rounded-3xl p-6 shadow-2xl border border-neutral-200 dark:border-neutral-700 space-y-4">
             <h3 className="text-base font-bold text-neutral-900 dark:text-white">
               {portfolioModal.title ? 'Edit Portfolio Project' : 'Add Portfolio Project'}
@@ -904,7 +904,7 @@ export const ContentManagementTab: React.FC<ContentManagementTabProps> = ({ toke
 
       {/* TESTIMONIAL EDIT MODAL */}
       {testimonialModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
           <div className="bg-white dark:bg-neutral-800 w-full max-w-md rounded-3xl p-6 shadow-2xl border border-neutral-200 dark:border-neutral-700 space-y-4">
             <h3 className="text-base font-bold text-neutral-900 dark:text-white">
               {testimonialModal.clientName ? 'Edit Testimonial' : 'Add Testimonial'}

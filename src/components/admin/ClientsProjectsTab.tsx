@@ -414,7 +414,7 @@ export const ClientsProjectsTab: React.FC<ClientsProjectsTabProps> = ({ token })
 
       {/* CREATE / EDIT PROJECT MODAL */}
       {showProjectModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
           <div className="bg-white dark:bg-neutral-800 w-full max-w-lg rounded-3xl p-6 shadow-2xl border border-neutral-200 dark:border-neutral-700 space-y-4 max-h-[90vh] overflow-y-auto">
             <h3 className="text-base font-bold text-neutral-900 dark:text-white">
               {showProjectModal.title ? 'Edit Marketing Project' : 'Create New Marketing Project'}
@@ -525,7 +525,7 @@ export const ClientsProjectsTab: React.FC<ClientsProjectsTabProps> = ({ token })
 
       {/* CREATE / EDIT CLIENT MODAL */}
       {showClientModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
           <div className="bg-white dark:bg-neutral-800 w-full max-w-md rounded-3xl p-6 shadow-2xl border border-neutral-200 dark:border-neutral-700 space-y-4">
             <h3 className="text-base font-bold text-neutral-900 dark:text-white">
               {showClientModal.name ? 'Edit Client' : 'Add New Client'}

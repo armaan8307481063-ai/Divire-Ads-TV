@@ -161,15 +161,17 @@ export const ContactEnquirySection: React.FC = () => {
   return (
     <section
       id="enquiry-section"
-      className="bg-[#28651B] text-white py-16 sm:py-20 lg:py-24 relative overflow-hidden"
+      className="bg-[#28651B] text-white py-16 sm:py-20 lg:py-24 relative isolate overflow-hidden"
     >
       {/* Background glow effects */}
       <div
-        className="absolute top-0 right-1/4 w-96 h-96 bg-[#D9A51B]/10 rounded-full blur-3xl pointer-events-none"
+        className="absolute top-0 right-1/4 w-96 h-96 rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(217, 165, 27, 0.12) 0%, transparent 70%)' }}
         aria-hidden="true"
       />
       <div
-        className="absolute bottom-0 left-0 w-80 h-80 bg-black/20 rounded-full blur-2xl pointer-events-none"
+        className="absolute bottom-0 left-0 w-80 h-80 rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(0, 0, 0, 0.18) 0%, transparent 70%)' }}
         aria-hidden="true"
       />
 
@@ -361,7 +363,7 @@ export const ContactEnquirySection: React.FC = () => {
                       id="client-name"
                       type="text"
                       required
-                      placeholder="e.g. Rahul Verma"
+                      placeholder="e.g. Aryan Tanwar"
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       className="w-full px-4 py-2.5 rounded-xl border border-neutral-200 bg-[#F2F5F0]/60 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-[#28651B] focus:border-transparent text-sm text-neutral-900 transition-colors"
@@ -377,7 +379,7 @@ export const ContactEnquirySection: React.FC = () => {
                       id="brand-name"
                       type="text"
                       required
-                      placeholder="e.g. Verma Enterprises"
+                      placeholder="e.g. A1 Academy"
                       value={formData.brandName}
                       onChange={(e) => setFormData({ ...formData, brandName: e.target.value })}
                       className="w-full px-4 py-2.5 rounded-xl border border-neutral-200 bg-[#F2F5F0]/60 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-[#28651B] focus:border-transparent text-sm text-neutral-900 transition-colors"
@@ -395,7 +397,7 @@ export const ContactEnquirySection: React.FC = () => {
                       id="client-email"
                       type="email"
                       required
-                      placeholder="rahul@example.com"
+                      placeholder="a1academy@example.com"
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       className="w-full px-4 py-2.5 rounded-xl border border-neutral-200 bg-[#F2F5F0]/60 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-[#28651B] focus:border-transparent text-sm text-neutral-900 transition-colors"
@@ -411,7 +413,7 @@ export const ContactEnquirySection: React.FC = () => {
                       id="client-phone"
                       type="tel"
                       required
-                      placeholder="+91 98765-43210"
+                      placeholder="+91 99XX9-XX218"
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                       className="w-full px-4 py-2.5 rounded-xl border border-neutral-200 bg-[#F2F5F0]/60 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-[#28651B] focus:border-transparent text-sm text-neutral-900 transition-colors"

@@ -119,8 +119,14 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess, onBackTo
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#1C4813] via-[#15380e] to-[#0d2208] text-white flex flex-col justify-between p-4 sm:p-6 lg:p-8 relative selection:bg-[#D9A51B]/30 selection:text-white">
       {/* Decorative ambient background accents */}
-      <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-[#28651B]/40 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-[#D9A51B]/15 rounded-full blur-3xl pointer-events-none" />
+      <div
+        className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(40, 101, 27, 0.35) 0%, transparent 70%)' }}
+      />
+      <div
+        className="absolute bottom-1/4 right-1/4 w-96 h-96 rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(217, 165, 27, 0.15) 0%, transparent 70%)' }}
+      />
 
       {/* Top Header with Back to Website */}
       <header className="relative z-10 flex items-center justify-between max-w-6xl mx-auto w-full">
@@ -141,7 +147,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess, onBackTo
         <button
           type="button"
           onClick={onBackToWebsite}
-          className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-300 hover:text-white bg-white/10 hover:bg-white/15 px-3.5 py-2 rounded-xl transition-all cursor-pointer backdrop-blur-xs border border-white/10"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-300 hover:text-white bg-white/10 hover:bg-white/15 px-3.5 py-2 rounded-xl transition-colors cursor-pointer border border-white/10"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Website</span>
@@ -150,7 +156,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess, onBackTo
 
       {/* Center Auth Card */}
       <main className="relative z-10 w-full max-w-md mx-auto my-auto py-8">
-        <div className="bg-white/95 backdrop-blur-xl text-neutral-900 rounded-3xl p-6 sm:p-8 shadow-2xl border border-white/40">
+        <div className="bg-white text-neutral-900 rounded-3xl p-6 sm:p-8 shadow-2xl border border-white/40">
           
           {/* Header Icon */}
           <div className="text-center mb-6">

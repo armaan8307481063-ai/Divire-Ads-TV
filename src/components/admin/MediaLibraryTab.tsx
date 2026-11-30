@@ -286,7 +286,7 @@ export const MediaLibraryTab: React.FC<MediaLibraryTabProps> = ({ token, onSelec
 
       {/* FULLSIZE IMAGE PREVIEW MODAL */}
       {previewImage && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs" onClick={() => setPreviewImage(null)}>
+        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/80" onClick={() => setPreviewImage(null)}>
           <div className="relative max-w-3xl max-h-[85vh] bg-neutral-900 rounded-3xl overflow-hidden p-2 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <img src={previewImage} alt="Preview" className="w-full h-auto max-h-[80vh] object-contain rounded-2xl" />
             <div className="p-3 bg-neutral-900 text-white flex items-center justify-between text-xs">

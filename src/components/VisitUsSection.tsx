@@ -22,7 +22,7 @@ export const VisitUsSection: React.FC = () => {
     'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3463.5042!2d76.422755!3d29.814238!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3911e1efb3a33b41%3A0xa4644b9639a81d12!2sKaithal%20Breaking%20tv!5e0!3m2!1sen!2sin!4v1710000000000!5m2!1sen!2sin';
 
   return (
-    <section id="visit-us" className="py-16 sm:py-24 bg-white relative">
+    <section id="visit-us" className="py-16 sm:py-24 bg-white relative isolate">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
           
@@ -42,13 +42,7 @@ export const VisitUsSection: React.FC = () => {
             {/* Large Headline */}
             <h2 className="text-3xl sm:text-4xl lg:text-[2.6rem] font-bold text-neutral-900 leading-[1.2] tracking-tight">
               We’re Here to Help Your{' '}
-              <span className="text-[#D9A51B] relative inline-block">
-                Brand
-                <span
-                  className="absolute bottom-1 left-0 w-full h-2 bg-[#D9A51B]/20 -z-10 rounded-xs"
-                  aria-hidden="true"
-                />
-              </span>{' '}
+              <span className="text-[#D9A51B]">Brand</span>{' '}
               Grow.
             </h2>
 
@@ -121,20 +115,22 @@ export const VisitUsSection: React.FC = () => {
 
           {/* Right Column: Google Maps Embed with labelled location marker */}
           <div className="lg:col-span-7">
-            <div className="relative rounded-3xl overflow-hidden border border-neutral-200/90 shadow-xl bg-neutral-100 p-2 sm:p-2.5">
+            <div className="relative rounded-3xl border border-neutral-200/90 shadow-xl bg-neutral-100 p-2 sm:p-2.5">
               
-              <div className="relative w-full h-[380px] sm:h-[430px] rounded-2xl overflow-hidden bg-neutral-200">
+              <div
+                className="relative w-full h-[380px] sm:h-[430px] rounded-2xl overflow-hidden bg-neutral-200"
+                style={{ WebkitBackfaceVisibility: 'hidden', backfaceVisibility: 'hidden' }}
+              >
                 {/* Embedded Map showing exact office location */}
                 <iframe
                   title="Divire Ads TV Location - Near Maharaja Palace, HUDA Sector 20, Kaithal"
                   src={mapEmbedUrl}
                   width="100%"
                   height="100%"
-                  style={{ border: 0 }}
+                  style={{ border: 0, backgroundColor: '#e5e7eb' }}
                   allowFullScreen={false}
-                  loading="lazy"
                   referrerPolicy="no-referrer-when-downgrade"
-                  className="w-full h-full object-cover"
+                  className="w-full h-full block"
                 />
 
                 {/* Floating interactive location marker labelled 'Divire Ads TV' */}
@@ -144,11 +140,10 @@ export const VisitUsSection: React.FC = () => {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="Click marker to open Divire Ads TV verified location in Google Maps"
-                    className="flex items-center gap-3 bg-white/95 hover:bg-white text-neutral-900 pl-3 pr-4 py-2.5 rounded-2xl shadow-xl border-2 border-[#28651B]/20 hover:border-[#28651B] backdrop-blur-md transition-all duration-200 hover:scale-105 group/marker focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#28651B] cursor-pointer"
+                    className="flex items-center gap-3 bg-white hover:bg-neutral-50 text-neutral-900 pl-3 pr-4 py-2.5 rounded-2xl shadow-xl border-2 border-[#28651B]/20 hover:border-[#28651B] transition-colors duration-200 group/marker focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#28651B] cursor-pointer"
                   >
                     <div className="relative flex items-center justify-center">
-                      <span className="absolute -inset-1 rounded-full bg-[#D9A51B]/50 animate-ping opacity-75" />
-                      <div className="relative w-9 h-9 rounded-xl bg-[#28651B] group-hover/marker:bg-[#1C4813] flex items-center justify-center text-[#D9A51B] shadow-sm transition-colors">
+                      <div className="relative w-9 h-9 rounded-xl bg-[#28651B] group-hover/marker:bg-[#1C4813] flex items-center justify-center text-[#D9A51B] ring-4 ring-[#D9A51B]/25 shadow-sm transition-colors">
                         <MapPin className="w-5 h-5 fill-current" />
                       </div>
                     </div>
@@ -174,7 +169,7 @@ export const VisitUsSection: React.FC = () => {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="Open Divire Ads TV in Google Maps"
-                    className="flex flex-col items-center group/pin cursor-pointer transition-transform duration-200 hover:scale-110"
+                    className="flex flex-col items-center group/pin cursor-pointer"
                   >
                     <div className="bg-[#28651B] text-white text-[11px] font-bold px-3 py-1 rounded-full shadow-xl border-2 border-[#D9A51B] flex items-center gap-1.5 whitespace-nowrap mb-1">
                       <Sparkles className="w-3 h-3 text-[#D9A51B]" />

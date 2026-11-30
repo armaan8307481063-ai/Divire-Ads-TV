@@ -152,7 +152,7 @@ export const DivireLogo: React.FC<DivireLogoProps> = ({
   // Full prominent logo variant for Footer and Modals
   return (
     <div className={`flex flex-col items-center text-center ${className}`}>
-      <div className="relative w-48 sm:w-60 h-auto rounded-3xl overflow-hidden p-3 bg-white shadow-2xl border border-white/30 mb-5 flex items-center justify-center transition-all duration-300 hover:scale-103">
+      <div className="relative w-48 sm:w-60 h-auto rounded-3xl overflow-hidden p-3 bg-white shadow-2xl border border-white/30 mb-5 flex items-center justify-center">
         {!imageError ? (
           <img
             src={currentSrc}

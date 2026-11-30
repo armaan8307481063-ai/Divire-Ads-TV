@@ -72,6 +72,9 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({ onExit }) 
       document.documentElement.classList.remove('dark');
       localStorage.setItem('divire_admin_theme', 'light');
     }
+    return () => {
+      document.documentElement.classList.remove('dark');
+    };
   }, [isDark]);
 
   // Fetch Dashboard Stats and Data
@@ -207,7 +210,7 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({ onExit }) 
               setSidebarOpen(false);
             }
           }}
-          className="fixed inset-0 z-40 bg-black/60 lg:hidden backdrop-blur-xs cursor-pointer"
+          className="fixed inset-0 z-40 bg-black/60 lg:hidden cursor-pointer"
         />
       )}
 
@@ -334,7 +337,7 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({ onExit }) 
       {/* Main Container */}
       <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
         {/* Top App Header */}
-        <header className="sticky top-0 z-30 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md border-b border-neutral-200 dark:border-neutral-800 px-4 sm:px-6 py-3.5 flex items-center justify-between">
+        <header className="sticky top-0 z-30 bg-white dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 px-4 sm:px-6 py-3.5 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
               type="button"

@@ -44,18 +44,20 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onFillFormClick }) => 
   };
 
   return (
-    <section id="home" className="relative pt-8 pb-16 lg:pt-14 lg:pb-20 overflow-hidden bg-white">
-      {/* Subtle organic green background accent shapes */}
+    <section id="home" className="relative isolate pt-8 pb-16 lg:pt-14 lg:pb-20 overflow-hidden bg-white">
+      {/* Subtle organic green background accent shapes (radial gradients avoid mobile GPU blur blackout) */}
       <div
-        className="absolute top-10 right-0 -z-10 w-96 h-96 bg-[#28651B]/5 rounded-full blur-3xl pointer-events-none"
+        className="absolute top-10 right-0 z-0 w-96 h-96 rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(40, 101, 27, 0.06) 0%, transparent 70%)' }}
         aria-hidden="true"
       />
       <div
-        className="absolute bottom-10 left-0 -z-10 w-80 h-80 bg-[#D9A51B]/5 rounded-full blur-2xl pointer-events-none"
+        className="absolute bottom-10 left-0 z-0 w-80 h-80 rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(217, 165, 27, 0.07) 0%, transparent 70%)' }}
         aria-hidden="true"
       />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Two-Column Hero Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           
@@ -138,21 +140,23 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onFillFormClick }) => 
               
               {/* Organic visual backdrop accents */}
               <div
-                className="absolute -top-4 -right-4 w-32 h-32 bg-[#D9A51B]/15 rounded-full filter blur-xl -z-10"
+                className="absolute -top-4 -right-4 w-32 h-32 rounded-full z-0 pointer-events-none"
+                style={{ background: 'radial-gradient(circle, rgba(217, 165, 27, 0.18) 0%, transparent 70%)' }}
                 aria-hidden="true"
               />
               <div
-                className="absolute -bottom-6 -left-6 w-44 h-44 bg-[#28651B]/15 rounded-full filter blur-2xl -z-10"
+                className="absolute -bottom-6 -left-6 w-44 h-44 rounded-full z-0 pointer-events-none"
+                style={{ background: 'radial-gradient(circle, rgba(40, 101, 27, 0.16) 0%, transparent 70%)' }}
                 aria-hidden="true"
               />
 
               {/* Main Card with Image */}
-              <div className="relative rounded-2xl overflow-hidden bg-white shadow-xl border border-neutral-200/80 p-2 sm:p-2.5">
+              <div className="relative z-10 rounded-2xl overflow-hidden bg-white shadow-xl border border-neutral-200/80 p-2 sm:p-2.5">
                 <div className="relative rounded-xl overflow-hidden aspect-4/3 bg-neutral-100">
                   <img
                     src={heroImg}
                     alt="Divire Ads TV creative workspace with editing suite and social media growth showcase"
-                    className="w-full h-full object-cover object-center transform hover:scale-102 transition-transform duration-500"
+                    className="w-full h-full object-cover object-center"
                     referrerPolicy="no-referrer"
                     loading="eager"
                   />
