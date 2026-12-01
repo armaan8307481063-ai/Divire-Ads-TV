@@ -1,0 +1,176 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdminEmail() {
+      return isVerifiedUser() && request.auth.token.email == 'armaan8307481063@gmail.com';
+    }
+
+    function isAdmin() {
+      return isAdminEmail() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidInquiry(data) {
+      return data.keys().hasAll(['id', 'name', 'brandName', 'email', 'phone', 'services', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'brandName', 'email', 'phone', 'services', 'message', 'status', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 160
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 32
+        && data.services is list && data.services.size() >= 1 && data.services.size() <= 12
+        && data.services[0] is string && data.services[0].size() >= 1 && data.services[0].size() <= 120
+        && (!('message' in data) || (data.message is string && data.message.size() <= 2000))
+        && data.status is string && data.status in ['New', 'Contacted', 'Converted', 'Rejected', 'Archived']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClient(data) {
+      return data.keys().hasAll(['id', 'name', 'company', 'email', 'phone', 'status', 'totalProjects', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'company', 'email', 'phone', 'status', 'totalProjects', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.company is string && data.company.size() >= 1 && data.company.size() <= 160
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 32
+        && data.status is string && data.status in ['Active', 'Lead', 'Past']
+        && data.totalProjects is number && data.totalProjects >= 0 && data.totalProjects <= 10000
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['id', 'title', 'clientName', 'serviceCategory', 'status', 'deadline', 'description', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'title', 'clientName', 'clientId', 'serviceCategory', 'status', 'deadline', 'budget', 'description', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 160
+        && (!('clientId' in data) || isValidId(data.clientId))
+        && data.serviceCategory is string && data.serviceCategory.size() >= 1 && data.serviceCategory.size() <= 120
+        && data.status is string && data.status in ['In Progress', 'Review', 'Completed', 'On Hold']
+        && data.deadline is string && data.deadline.size() <= 40
+        && (!('budget' in data) || (data.budget is string && data.budget.size() <= 64))
+        && data.description is string && data.description.size() <= 3000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Connection Validation Document (read-only health probe)
+    match /test/connection {
+      allow get: if true;
+      allow list, create, update, delete: if false;
+    }
+
+    // 5. Inquiries Collection
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && isAdmin();
+      allow list: if isAdminEmail();
+
+      // Public website enquiry submission or admin creation
+      allow create: if isValidId(inquiryId)
+        && isValidInquiry(incoming())
+        && incoming().id == inquiryId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (incoming().status == 'New' && !('notes' in incoming()))
+        );
+
+      // Only verified administrators can update inquiries (status, notes, etc.)
+      allow update: if isValidId(inquiryId)
+        && isAdmin()
+        && isValidInquiry(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'name', 'brandName', 'email', 'phone', 'services', 'message', 'updatedAt']);
+
+      allow delete: if isValidId(inquiryId) && isAdmin();
+    }
+
+    // 6. Clients Collection (Admin Only - PII protected)
+    match /clients/{clientId} {
+      allow get: if isValidId(clientId) && isAdmin();
+      allow list: if isAdminEmail();
+      allow create: if isValidId(clientId)
+        && isAdmin()
+        && isValidClient(incoming())
+        && incoming().id == clientId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(clientId)
+        && isAdmin()
+        && isValidClient(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'company', 'email', 'phone', 'status', 'totalProjects', 'notes', 'updatedAt']);
+      allow delete: if isValidId(clientId) && isAdmin();
+    }
+
+    // 7. Marketing Projects Collection (Admin Only)
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && isAdmin();
+      allow list: if isAdminEmail();
+      allow create: if isValidId(projectId)
+        && isAdmin()
+        && isValidProject(incoming())
+        && incoming().id == projectId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId)
+        && isAdmin()
+        && isValidProject(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'clientName', 'clientId', 'serviceCategory', 'status', 'deadline', 'budget', 'description', 'updatedAt']);
+      allow delete: if isValidId(projectId) && isAdmin();
+    }
+
+    // 8. Admins RBAC Registry (No self-assigned roles)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdminEmail();
+      allow create, update, delete: if false;
+    }
+  }
+}

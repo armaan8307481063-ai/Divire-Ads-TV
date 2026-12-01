@@ -375,7 +375,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
                 <div>
                   <input
                     type="password"
-                    placeholder="Enter Admin Password (default: divire2025)"
+                    placeholder="Enter Administrator Password"
                     value={passwordInput}
                     onChange={(e) => setPasswordInput(e.target.value)}
                     required
@@ -399,10 +399,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
                   )}
                 </button>
               </form>
-
-              <p className="text-[11px] text-neutral-500 mt-4">
-                Tip: Default password is <code className="bg-neutral-200 px-1.5 py-0.5 rounded text-neutral-800 font-mono">divire2025</code> (changeable via .env).
-              </p>
             </div>
           </div>
         ) : (

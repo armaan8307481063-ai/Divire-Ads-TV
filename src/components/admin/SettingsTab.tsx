@@ -392,7 +392,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ token, onProfileUpdate
                   type={showCurrentPassword ? 'text' : 'password'}
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="Enter current password (default: divire2025)"
+                  placeholder="Enter current administrator password"
                   required
                   className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#28651B] pr-10"
                 />

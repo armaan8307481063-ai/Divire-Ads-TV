@@ -1,14 +1,14 @@
 {
   "profile": {
-    "email": "divireadstv@gmail.com",
+    "email": "armaan8307481063@gmail.com",
     "name": "Divire Ads TV Administrator",
     "role": "Super Admin",
     "avatarUrl": "/logo.jpg",
-    "lastLogin": "2026-11-02T10:43:52.038Z",
+    "lastLogin": "2026-12-01T10:44:57.564Z",
     "notifyOnNewLead": true,
-    "notifyEmail": "divireadstv@gmail.com"
+    "notifyEmail": "armaan8307481063@gmail.com"
   },
-  "passwordHash": "divire2025",
+  "passwordHash": "scrypt:618c17fa793cd85b058b18fb1e742cce:63a85b361114c60e75e7e27b2665d6759de60f77781b6931c397c7bf556d61d6974b0ed971f8826370ffd8a06c9f8dc6efa171580bb96c689510ac83bd98bfbf",
   "resetCode": null,
   "resetCodeExpiresAt": null
 }

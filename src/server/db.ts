@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 import {
   ContactInquiry,
   InquiryStatus,
@@ -348,19 +349,31 @@ const DEFAULT_PROJECTS: MarketingProject[] = [
   },
 ];
 
+function hashAdminPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `scrypt:${salt}:${derived}`;
+}
+
+function timingSafeMatch(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 // Initial Seed for Admin Configuration
 const DEFAULT_ADMIN_CONFIG = {
   profile: {
-    email: 'divireadstv@gmail.com',
+    email: 'armaan8307481063@gmail.com',
     name: 'Divire Ads TV Administrator',
     role: 'Super Admin',
     avatarUrl: '/logo.jpg',
     lastLogin: new Date().toISOString(),
     notifyOnNewLead: true,
-    notifyEmail: 'divireadstv@gmail.com',
+    notifyEmail: 'armaan8307481063@gmail.com',
   },
-  // Default password 'divire2025' or from env
-  passwordHash: process.env.ADMIN_PASSWORD || 'divire2025',
+  passwordHash: process.env.ADMIN_PASSWORD ? hashAdminPassword(process.env.ADMIN_PASSWORD) : '',
   resetCode: null as string | null,
   resetCodeExpiresAt: null as number | null,
 };
@@ -846,13 +859,31 @@ export function updateAdminProfile(data: Partial<AdminProfile>): AdminProfile {
 }
 
 export function verifyAdminPassword(password: string): boolean {
+  if (!password) return false;
   const config = getAdminConfig();
-  return Boolean(password && password === config.passwordHash);
+  const stored = config.passwordHash;
+
+  if (stored && typeof stored === 'string') {
+    if (stored.startsWith('scrypt:')) {
+      const parts = stored.split(':');
+      if (parts.length !== 3) return false;
+      const [, salt, expectedHex] = parts;
+      const derivedHex = crypto.scryptSync(password, salt, 64).toString('hex');
+      return timingSafeMatch(derivedHex, expectedHex);
+    }
+    return timingSafeMatch(password, stored);
+  }
+
+  if (process.env.ADMIN_PASSWORD) {
+    return timingSafeMatch(password, process.env.ADMIN_PASSWORD);
+  }
+
+  return false;
 }
 
 export function setAdminPassword(newPassword: string): boolean {
   const config = getAdminConfig();
-  config.passwordHash = newPassword;
+  config.passwordHash = hashAdminPassword(newPassword);
   const ok = writeJson(ADMIN_CONFIG_FILE, config);
   if (ok) {
     logActivity({
@@ -901,7 +932,7 @@ export function verifyAndResetPassword(code: string, newPassword: string): { suc
     return { success: false, error: 'Invalid verification code. Please check and try again.' };
   }
 
-  config.passwordHash = newPassword;
+  config.passwordHash = hashAdminPassword(newPassword);
   config.resetCode = null;
   config.resetCodeExpiresAt = null;
   writeJson(ADMIN_CONFIG_FILE, config);

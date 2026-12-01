@@ -2,6 +2,7 @@ import express, { Request, Response, NextFunction } from 'express';
 import dotenv from 'dotenv';
 import path from 'path';
 import fs from 'fs';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import multer from 'multer';
 import {
@@ -51,7 +52,8 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = 3000;
-const ADMIN_SESSION_SECRET = 'divire-agency-session-token-2025';
+const ADMIN_SESSION_SECRET =
+  process.env.ADMIN_SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 
 // Ensure database and uploads directory exist
 initDatabase();

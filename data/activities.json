@@ -1,5 +1,12 @@
 [
   {
+    "id": "act-1796121897565-q7q",
+    "title": "Admin Profile Updated",
+    "description": "Updated administrator personal profile and notification preferences.",
+    "type": "auth",
+    "timestamp": "2026-12-01T10:44:57.565Z"
+  },
+  {
     "id": "act-1793701315535-wck",
     "title": "New Customer Lead",
     "description": "Pooja Verma (Verma Dental Clinic) submitted an enquiry for Google & Meta Paid Ads, Social Media Management.",

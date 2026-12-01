@@ -20,15 +20,15 @@ interface AdminLoginProps {
 }
 
 export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess, onBackToWebsite }) => {
-  const [email, setEmail] = useState('divireadstv@gmail.com');
-  const [password, setPassword] = useState('divire2025');
+  const [email, setEmail] = useState('armaan8307481063@gmail.com');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Forgot password flow
   const [view, setView] = useState<'login' | 'forgot' | 'reset'>('login');
-  const [resetEmail, setResetEmail] = useState('divireadstv@gmail.com');
+  const [resetEmail, setResetEmail] = useState('armaan8307481063@gmail.com');
   const [resetCode, setResetCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [resetMessage, setResetMessage] = useState<string | null>(null);
@@ -211,7 +211,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess, onBackTo
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="divireadstv@gmail.com"
+                    placeholder="armaan8307481063@gmail.com"
                     className="w-full pl-10 pr-4 py-2.5 bg-neutral-100 hover:bg-neutral-50 focus:bg-white border border-neutral-200 rounded-xl text-sm text-neutral-900 focus:outline-hidden focus:ring-2 focus:ring-[#28651B]"
                   />
                 </div>
@@ -267,12 +267,6 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess, onBackTo
                   </>
                 )}
               </button>
-
-              {/* Default Credentials Helper */}
-              <div className="mt-4 p-3 bg-[#F2F5F0] rounded-xl text-xs text-neutral-600 flex items-center justify-between border border-neutral-200/60">
-                <span className="font-medium text-neutral-800">Default Access:</span>
-                <span className="font-mono text-neutral-700">divireadstv@gmail.com / divire2025</span>
-              </div>
             </form>
           )}
 
@@ -290,7 +284,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess, onBackTo
                     required
                     value={resetEmail}
                     onChange={(e) => setResetEmail(e.target.value)}
-                    placeholder="divireadstv@gmail.com"
+                    placeholder="armaan8307481063@gmail.com"
                     className="w-full pl-10 pr-4 py-2.5 bg-neutral-100 hover:bg-neutral-50 focus:bg-white border border-neutral-200 rounded-xl text-sm text-neutral-900 focus:outline-hidden focus:ring-2 focus:ring-[#28651B]"
                   />
                 </div>

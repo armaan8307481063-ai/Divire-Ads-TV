@@ -9,6 +9,8 @@ import { Footer } from './components/Footer.js';
 import { LegalModals } from './components/LegalModals.js';
 import { AdminDashboardApp } from './components/admin/AdminDashboardApp.js';
 import { SiteContentProvider } from './context/SiteContentContext.js';
+import { FirebaseProvider } from './context/FirebaseContext.js';
+import { ErrorBoundary } from './components/ErrorBoundary.js';
 
 export default function App() {
   const [isAdminView, setIsAdminView] = useState(() => {
@@ -72,16 +74,22 @@ export default function App() {
   // If viewing the Admin Panel route
   if (isAdminView) {
     return (
-      <SiteContentProvider>
-        <AdminDashboardApp onExit={closeAdmin} />
-      </SiteContentProvider>
+      <ErrorBoundary>
+        <FirebaseProvider>
+          <SiteContentProvider>
+            <AdminDashboardApp onExit={closeAdmin} />
+          </SiteContentProvider>
+        </FirebaseProvider>
+      </ErrorBoundary>
     );
   }
 
   // Otherwise, render the complete public website
   return (
-    <SiteContentProvider>
-      <div className="min-h-screen flex flex-col bg-white text-neutral-900 selection:bg-[#D9A51B]/30 selection:text-[#28651B]">
+    <ErrorBoundary>
+      <FirebaseProvider>
+        <SiteContentProvider>
+          <div className="min-h-screen flex flex-col bg-white text-neutral-900 selection:bg-[#D9A51B]/30 selection:text-[#28651B]">
         {/* Top Header & Sticky Navigation */}
         <Navbar onOpenAdmin={openAdmin} />
 
@@ -128,5 +136,7 @@ export default function App() {
         />
       </div>
     </SiteContentProvider>
+    </FirebaseProvider>
+    </ErrorBoundary>
   );
 }

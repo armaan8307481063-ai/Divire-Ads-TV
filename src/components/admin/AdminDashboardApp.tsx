@@ -16,6 +16,7 @@ import {
   RefreshCw,
   Bell,
   Sparkles,
+  Flame,
 } from 'lucide-react';
 import { AdminLogin } from './AdminLogin.js';
 import { DashboardOverviewTab } from './DashboardOverviewTab.js';
@@ -24,6 +25,7 @@ import { ContentManagementTab } from './ContentManagementTab.js';
 import { ClientsProjectsTab } from './ClientsProjectsTab.js';
 import { MediaLibraryTab } from './MediaLibraryTab.js';
 import { SupabaseTab } from './SupabaseTab.js';
+import { FirebaseTab } from './FirebaseTab.js';
 import { SettingsTab } from './SettingsTab.js';
 import {
   DashboardStats,
@@ -37,6 +39,8 @@ import {
   subscribeToSupabaseInquiries,
   fetchDirectInquiriesFromSupabase,
 } from '../../lib/supabase.js';
+import { useFirebase } from '../../context/FirebaseContext.js';
+import { subscribeToFirestoreInquiries } from '../../lib/firebase.js';
 
 interface AdminDashboardAppProps {
   onExit?: () => void;
@@ -62,6 +66,7 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({ onExit }) 
   const [inquiries, setInquiries] = useState<ContactInquiry[]>([]);
   const [loadingData, setLoadingData] = useState(false);
   const [profile, setProfile] = useState<AdminProfile | null>(null);
+  const { authReady, isAdminVerified, firestoreConnected } = useFirebase();
 
   // Toggle Theme
   useEffect(() => {
@@ -160,6 +165,29 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({ onExit }) 
     };
   }, [token, fetchAllData]);
 
+  // Firestore Realtime Listener (attached only when Firebase auth is ready and admin is verified)
+  useEffect(() => {
+    if (!token || !authReady || !isAdminVerified) return;
+    const unsubscribe = subscribeToFirestoreInquiries(
+      (firestoreItems) => {
+        setInquiries((prev) => {
+          const map = new Map<string, ContactInquiry>();
+          prev.forEach((item) => map.set(item.id, item));
+          firestoreItems.forEach((item) => map.set(item.id, item));
+          return Array.from(map.values()).sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+        });
+      },
+      (err) => {
+        console.warn('[Firestore Realtime] Subscription warning:', err);
+      }
+    );
+    return () => {
+      unsubscribe();
+    };
+  }, [token, authReady, isAdminVerified]);
+
   const handleLogout = () => {
     setToken(null);
     localStorage.removeItem('divire_admin_token');
@@ -192,6 +220,7 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({ onExit }) 
     { id: 'content', label: 'Website Content', icon: FileEdit, badge: null },
     { id: 'clients_projects', label: 'Clients & Projects', icon: Briefcase, badge: null },
     { id: 'media', label: 'Media Library', icon: ImageIcon, badge: null },
+    { id: 'firebase', label: 'Firebase Cloud', icon: Flame, badge: firestoreConnected === false ? 'Offline' : 'Connected' },
     { id: 'supabase', label: 'Supabase Backend', icon: Database, badge: 'Live' },
     { id: 'settings', label: 'Admin Settings', icon: Settings, badge: null },
   ];
@@ -446,6 +475,10 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({ onExit }) 
                 }
               }}
             />
+          )}
+
+          {activeTab === 'firebase' && (
+            <FirebaseTab inquiries={inquiries} onRefresh={fetchAllData} />
           )}
 
           {activeTab === 'supabase' && (

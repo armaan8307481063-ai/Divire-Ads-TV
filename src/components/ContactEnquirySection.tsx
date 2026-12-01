@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { InquiryFormData } from '../types.js';
 import { supabase } from '../lib/supabase.js';
+import { saveInquiryToFirestore, trackFirebaseEvent } from '../lib/firebase.js';
 import { useSiteContent } from '../context/SiteContentContext.js';
 
 export const ContactEnquirySection: React.FC = () => {
@@ -19,11 +20,17 @@ export const ContactEnquirySection: React.FC = () => {
   const contact = content?.contact;
 
   const availableServices = (content?.services && content.services.length > 0)
-    ? content.services.map((s) => s.title)
+    ? content.services
+        .filter(
+          (s) =>
+            s.id !== 'srv-3' &&
+            s.title !== 'Google & Meta Paid Ads' &&
+            s.title !== 'Google & Meta Ads'
+        )
+        .map((s) => s.title)
     : [
         'Social Media Management',
         'Content Creation',
-        'Google & Meta Ads',
         'Paid Advertising',
         'Website Design',
         'SEO and Branding',
@@ -109,10 +116,11 @@ export const ContactEnquirySection: React.FC = () => {
         name: formData.name,
       });
 
-      // Direct client-side sync to Supabase backend tables (orders / inquiries)
+      // Direct client-side sync to Supabase backend tables (orders / inquiries) and Firebase Firestore
+      const generatedId = json.inquiry?.id || `divire-${Date.now()}`;
       try {
         const sbPayload = {
-          id: json.inquiry?.id || `divire-${Date.now()}`,
+          id: generatedId,
           name: formData.name.trim(),
           brand_name: formData.brandName.trim(),
           email: formData.email.trim().toLowerCase(),
@@ -133,6 +141,23 @@ export const ContactEnquirySection: React.FC = () => {
             // Handled silently; backend server already safely stored it
           }
         })();
+
+        void saveInquiryToFirestore({
+          id: generatedId,
+          name: formData.name,
+          brandName: formData.brandName,
+          email: formData.email,
+          phone: formData.phone,
+          services: formData.services,
+          message: formData.message,
+        }).catch((fbErr) => {
+          console.warn('Firestore inquiry sync warning:', fbErr);
+        });
+
+        trackFirebaseEvent('generate_lead', {
+          brand: formData.brandName.trim().slice(0, 60),
+          services_count: formData.services.length,
+        });
       } catch {
         // Handled silently
       }

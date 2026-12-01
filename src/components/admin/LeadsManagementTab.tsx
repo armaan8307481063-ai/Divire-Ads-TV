@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import { ContactInquiry, InquiryStatus } from '../../types.js';
 import { getAuthHeaders, sanitizeToken } from '../../lib/authHeader.js';
+import { useFirebase } from '../../context/FirebaseContext.js';
+import { updateInquiryInFirestore, deleteInquiryFromFirestore } from '../../lib/firebase.js';
 
 interface LeadsManagementTabProps {
   inquiries: ContactInquiry[];
@@ -42,6 +44,7 @@ export const LeadsManagementTab: React.FC<LeadsManagementTabProps> = ({
   const [editingNotesId, setEditingNotesId] = useState<string | null>(null);
   const [notesDraft, setNotesDraft] = useState('');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const { isAdminVerified } = useFirebase();
 
   // Dynamic list of services extracted from live records plus defaults
   const availableServices = React.useMemo(() => {
@@ -97,6 +100,11 @@ export const LeadsManagementTab: React.FC<LeadsManagementTabProps> = ({
         body: JSON.stringify({ status: newStatus }),
       });
       if (res.ok) {
+        if (isAdminVerified) {
+          void updateInquiryInFirestore(id, { status: newStatus }).catch((err) =>
+            console.warn('Firestore status sync warning:', err)
+          );
+        }
         onRefresh();
       }
     } catch (err) {
@@ -118,6 +126,11 @@ export const LeadsManagementTab: React.FC<LeadsManagementTabProps> = ({
         body: JSON.stringify({ notes: notesDraft }),
       });
       if (res.ok) {
+        if (isAdminVerified) {
+          void updateInquiryInFirestore(id, { notes: notesDraft }).catch((err) =>
+            console.warn('Firestore notes sync warning:', err)
+          );
+        }
         setEditingNotesId(null);
         onRefresh();
       }
@@ -138,6 +151,11 @@ export const LeadsManagementTab: React.FC<LeadsManagementTabProps> = ({
         headers: getAuthHeaders(token),
       });
       if (res.ok) {
+        if (isAdminVerified) {
+          void deleteInquiryFromFirestore(id).catch((err) =>
+            console.warn('Firestore delete sync warning:', err)
+          );
+        }
         onRefresh();
       }
     } catch (err) {
