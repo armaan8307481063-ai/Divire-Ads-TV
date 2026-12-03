@@ -24,7 +24,7 @@ export const Footer: React.FC<FooterProps> = ({
           <DivireLogo variant="full" light className="mb-6" />
 
           {/* Quick Section Links */}
-          <div className="flex flex-wrap justify-center items-center gap-6 text-sm text-neutral-300 font-medium my-6">
+          <div className="flex flex-wrap justify-center items-center gap-x-4 gap-y-2 sm:gap-6 text-sm text-neutral-300 font-medium my-6">
             <a href="#home" className="hover:text-[#D9A51B] transition-colors">
               Home
             </a>
@@ -52,7 +52,7 @@ export const Footer: React.FC<FooterProps> = ({
               &copy; {currentYear} Divire Ads TV. All rights reserved. Kaithal, Haryana.
             </p>
 
-            <div className="flex items-center gap-6">
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 sm:gap-6">
               <button
                 type="button"
                 onClick={onOpenPrivacy}

@@ -16,7 +16,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onFillFormClick }) => 
   const headlineEnd = hero?.headlineEnd || 'People Remember.';
   const description = hero?.description || 'Creative content, social media growth & strategic marketing for ambitious brands.';
   const primaryCta = hero?.primaryCtaText || 'Get Started';
-  const heroImg = hero?.heroImage || '/src/assets/images/hero_digital_marketing_1791888552925.jpg';
+  const rawHeroImg = hero?.heroImage;
+  const heroImg =
+    !rawHeroImg || rawHeroImg === '/src/assets/images/hero_digital_marketing_1791888552925.jpg'
+      ? '/Images/hero_digital_marketing_1791888552925.jpg'
+      : rawHeroImg;
   const whatsappUrl = content?.socialLinks?.whatsapp || "https://wa.me/918307481063?text=Hi%20Divire%20Ads%20TV,%20I'd%20like%20to%20discuss%20marketing%20for%20my%20brand.";
 
   // Service cards from content.services (top 3)
@@ -44,7 +48,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onFillFormClick }) => 
   };
 
   return (
-    <section id="home" className="relative isolate pt-8 pb-16 lg:pt-14 lg:pb-20 overflow-hidden bg-white">
+    <section id="home" className="scroll-mt-24 relative isolate pt-8 pb-16 lg:pt-14 lg:pb-20 overflow-hidden bg-white">
       {/* Subtle organic green background accent shapes (radial gradients avoid mobile GPU blur blackout) */}
       <div
         className="absolute top-10 right-0 z-0 w-96 h-96 rounded-full pointer-events-none"
@@ -62,7 +66,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onFillFormClick }) => 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           
           {/* Left Column */}
-          <div className="lg:col-span-7 flex flex-col items-start space-y-6">
+          <div className="lg:col-span-7 flex flex-col items-start space-y-6 min-w-0">
             
             {/* Eyebrow & Golden Divider */}
             <div className="inline-flex flex-col items-start space-y-1.5">
@@ -73,7 +77,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onFillFormClick }) => 
             </div>
 
             {/* Main Headline */}
-            <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-[3.25rem] font-bold text-neutral-900 leading-[1.18] tracking-tight">
+            <h1 className="text-[1.75rem] min-[375px]:text-3xl sm:text-4xl md:text-5xl lg:text-[3.25rem] font-bold text-neutral-900 leading-[1.18] tracking-tight">
               {headlineStart}{' '}
               <span className="text-[#D9A51B]">
                 {headlineHighlight}
@@ -168,8 +172,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onFillFormClick }) => 
                 </div>
 
                 {/* Floating Micro-Badge with Official Logo */}
-                <div className="mt-3 px-3 py-2 bg-[#F2F5F0] rounded-xl flex items-center justify-between text-xs text-neutral-700">
-                  <div className="flex items-center gap-2">
+                <div className="mt-3 px-3 py-2 bg-[#F2F5F0] rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-700">
+                  <div className="flex items-center gap-2 shrink-0">
                     <img
                       src="/logo.jpg"
                       alt="Divire Ads TV"

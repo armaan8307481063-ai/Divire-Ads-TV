@@ -56,11 +56,11 @@ export const LeadsManagementTab: React.FC<LeadsManagementTabProps> = ({
     });
     [
       'Social Media Management',
-      'Google & Meta Paid Ads',
       'Content Creation',
-      'Website Design',
-      'SEO and Branding',
       'Paid Advertising',
+      'Website Designing',
+      'SEO and Branding',
+      'Meta & Google Ads',
     ].forEach((s) => set.add(s));
     return Array.from(set);
   }, [inquiries]);

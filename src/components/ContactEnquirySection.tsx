@@ -9,32 +9,27 @@ import {
   AlertCircle,
   Loader2,
   MessageSquare,
+  Check,
 } from 'lucide-react';
 import { InquiryFormData } from '../types.js';
 import { supabase } from '../lib/supabase.js';
 import { saveInquiryToFirestore, trackFirebaseEvent } from '../lib/firebase.js';
 import { useSiteContent } from '../context/SiteContentContext.js';
 
+const ENQUIRY_SERVICE_OPTIONS = [
+  'Social Media Management',
+  'Content Creation',
+  'Paid Advertising',
+  'Website Designing',
+  'SEO and Branding',
+  'Meta & Google Ads',
+] as const;
+
 export const ContactEnquirySection: React.FC = () => {
   const { content } = useSiteContent();
   const contact = content?.contact;
 
-  const availableServices = (content?.services && content.services.length > 0)
-    ? content.services
-        .filter(
-          (s) =>
-            s.id !== 'srv-3' &&
-            s.title !== 'Google & Meta Paid Ads' &&
-            s.title !== 'Google & Meta Ads'
-        )
-        .map((s) => s.title)
-    : [
-        'Social Media Management',
-        'Content Creation',
-        'Paid Advertising',
-        'Website Design',
-        'SEO and Branding',
-      ];
+  const availableServices = ENQUIRY_SERVICE_OPTIONS;
 
   const address = contact?.address || 'Kaithal, Haryana';
   const phone = contact?.phone || '+91 83074-81063';
@@ -186,7 +181,7 @@ export const ContactEnquirySection: React.FC = () => {
   return (
     <section
       id="enquiry-section"
-      className="bg-[#28651B] text-white py-16 sm:py-20 lg:py-24 relative isolate overflow-hidden"
+      className="scroll-mt-24 bg-[#28651B] text-white py-14 sm:py-20 lg:py-24 relative isolate overflow-hidden"
     >
       {/* Background glow effects */}
       <div
@@ -201,10 +196,10 @@ export const ContactEnquirySection: React.FC = () => {
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-0 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-0 items-start">
           
           {/* Left Column: Contact Details */}
-          <div id="contact-details" className="lg:col-span-5 lg:pr-12 space-y-8">
+          <div id="contact-details" className="scroll-mt-28 lg:col-span-5 lg:pr-12 space-y-8 min-w-0">
             <div className="space-y-4">
               <span className="text-xs font-semibold tracking-[0.25em] text-[#D9A51B] uppercase">
                 Direct Contact
@@ -287,6 +282,39 @@ export const ContactEnquirySection: React.FC = () => {
                 </div>
               </div>
 
+              {/* Instagram */}
+              <div className="flex items-start gap-4">
+                <div className="w-10 h-10 rounded-full bg-[#D9A51B] flex items-center justify-center shrink-0 shadow-md">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="w-5 h-5 text-[#1C4813]"
+                    aria-hidden="true"
+                  >
+                    <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+                    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                    <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+                  </svg>
+                </div>
+                <div>
+                  <span className="text-xs uppercase tracking-wider text-neutral-300 block font-medium">
+                    INSTAGRAM
+                  </span>
+                  <a
+                    href="https://www.instagram.com/divire_ads_tv/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-base font-semibold text-white hover:text-[#D9A51B] transition-colors mt-0.5 block"
+                  >
+                    @divire_ads_tv
+                  </a>
+                </div>
+              </div>
+
             </div>
 
             {/* WhatsApp Quick Action Button */}
@@ -310,8 +338,8 @@ export const ContactEnquirySection: React.FC = () => {
           </div>
 
           {/* Right Column: "Tell Us About Your Business" Form */}
-          <div className="lg:col-span-6 lg:pl-8">
-            <div className="bg-white text-neutral-900 rounded-3xl p-6 sm:p-8 lg:p-10 shadow-2xl border border-neutral-100">
+          <div className="lg:col-span-6 lg:pl-8 min-w-0">
+            <div className="bg-white text-neutral-900 rounded-2xl sm:rounded-3xl p-5 sm:p-8 lg:p-10 shadow-2xl border border-neutral-100">
               
               <div className="mb-6">
                 <h3 className="text-2xl sm:text-[1.75rem] font-bold text-neutral-900 tracking-tight">
@@ -448,28 +476,40 @@ export const ContactEnquirySection: React.FC = () => {
 
                 {/* Service Checkboxes */}
                 <div>
-                  <label className="block text-xs font-semibold text-neutral-700 mb-2 uppercase tracking-wider">
+                  <label className="block text-xs font-semibold text-neutral-700 mb-2.5 uppercase tracking-wider">
                     What do you need help with? <span className="text-red-500">*</span>
                   </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {availableServices.map((service) => {
                       const isChecked = formData.services.includes(service);
                       return (
                         <label
                           key={service}
-                          className={`flex items-center gap-3 p-2.5 rounded-xl border cursor-pointer select-none text-xs sm:text-sm font-medium transition-all ${
+                          className={`group flex items-center gap-3 px-3.5 py-3 rounded-xl border cursor-pointer select-none transition-all duration-150 focus-within:ring-2 focus-within:ring-[#28651B]/40 ${
                             isChecked
-                              ? 'bg-[#F2F5F0] border-[#28651B] text-[#1C4813] shadow-2xs'
-                              : 'bg-white border-neutral-200/80 hover:border-neutral-300 text-neutral-700'
+                              ? 'bg-[#F2F5F0] border-[#28651B] text-[#1C4813] shadow-2xs ring-1 ring-[#28651B]/20'
+                              : 'bg-[#F2F5F0]/50 border-neutral-200 hover:bg-[#F2F5F0]/80 hover:border-[#28651B]/40 text-neutral-800'
                           }`}
                         >
                           <input
                             type="checkbox"
                             checked={isChecked}
                             onChange={() => handleServiceToggle(service)}
-                            className="w-4 h-4 rounded text-[#28651B] accent-[#28651B] focus:ring-[#28651B] cursor-pointer"
+                            className="sr-only"
                           />
-                          <span>{service}</span>
+                          <span
+                            aria-hidden="true"
+                            className={`w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 transition-colors ${
+                              isChecked
+                                ? 'bg-[#28651B] border-[#28651B] text-white'
+                                : 'bg-white border-neutral-300 group-hover:border-[#28651B]/60'
+                            }`}
+                          >
+                            {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
+                          </span>
+                          <span className="text-xs sm:text-sm font-medium leading-snug">
+                            {service}
+                          </span>
                         </label>
                       );
                     })}

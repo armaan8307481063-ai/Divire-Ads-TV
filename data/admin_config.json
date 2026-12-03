@@ -4,11 +4,11 @@
     "name": "Divire Ads TV Administrator",
     "role": "Super Admin",
     "avatarUrl": "/logo.jpg",
-    "lastLogin": "2026-12-01T10:44:57.564Z",
+    "lastLogin": "2026-12-02T11:17:09.155Z",
     "notifyOnNewLead": true,
     "notifyEmail": "armaan8307481063@gmail.com"
   },
-  "passwordHash": "scrypt:618c17fa793cd85b058b18fb1e742cce:63a85b361114c60e75e7e27b2665d6759de60f77781b6931c397c7bf556d61d6974b0ed971f8826370ffd8a06c9f8dc6efa171580bb96c689510ac83bd98bfbf",
+  "passwordHash": "scrypt:20f7b6c8f87943db99d1df57aa15dad6:2207ac87c4b484c7996772484ba96a355cf64f093f695d80982297ac1504cf8d0ed640e46383e9a363f6e0d643a7b00b69f44e9a68880bc7cb510d1040c1cad8",
   "resetCode": null,
   "resetCodeExpiresAt": null
 }

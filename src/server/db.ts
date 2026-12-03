@@ -66,7 +66,7 @@ const DEFAULT_SITE_CONTENT: SiteContent = {
     description: 'Creative content, social media growth & strategic marketing for ambitious brands.',
     primaryCtaText: 'Get Started',
     secondaryCtaText: 'Chat on WhatsApp',
-    heroImage: '/src/assets/images/hero_digital_marketing_1791888552925.jpg',
+    heroImage: '/Images/hero_digital_marketing_1791888552925.jpg',
     stat1Value: '50+',
     stat1Label: 'Brands Scaled',
     stat2Value: '10x',

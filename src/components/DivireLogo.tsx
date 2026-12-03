@@ -31,42 +31,64 @@ export const DivireLogo: React.FC<DivireLogoProps> = ({
   };
 
   // Typography-only lockup written in the exact font & colors of the true logo, centered
-  const renderTypographyLockup = () => (
-    <div className="flex flex-col items-center justify-center text-center select-none">
+  const renderTypographyLockup = (isCompact = false) => (
+    <div className="flex flex-col items-center justify-center text-center select-none min-w-0">
       {/* Brand Title centered with symmetrical Gold Hyphen Accents */}
-      <div className="flex items-center justify-center gap-2 w-full text-center">
+      <div className="flex items-center justify-center gap-1.5 sm:gap-2 w-full text-center">
         <span
-          className="w-3.5 sm:w-5 h-[2px] rounded-full inline-block"
+          className={`${
+            isCompact ? 'w-2 min-[375px]:w-3 sm:w-4 xl:w-5' : 'w-3.5 sm:w-5'
+          } h-[2px] rounded-full inline-block shrink-0`}
           style={{ backgroundColor: brandGold }}
           aria-hidden="true"
         />
-        <span className="text-xl sm:text-2xl font-black tracking-wider leading-none whitespace-nowrap text-center">
+        <span
+          className={`${
+            isCompact
+              ? 'text-[15px] min-[375px]:text-[17px] sm:text-xl lg:text-lg xl:text-2xl tracking-wide sm:tracking-wider'
+              : 'text-xl sm:text-2xl tracking-wider'
+          } font-black leading-none whitespace-nowrap text-center`}
+        >
           <span style={{ color: brandGreen }}>DIVIRE </span>
           <span style={{ color: brandGold }}>ADS </span>
           <span style={{ color: brandGreen }}>TV</span>
         </span>
         <span
-          className="w-3.5 sm:w-5 h-[2px] rounded-full inline-block"
+          className={`${
+            isCompact ? 'w-2 min-[375px]:w-3 sm:w-4 xl:w-5' : 'w-3.5 sm:w-5'
+          } h-[2px] rounded-full inline-block shrink-0`}
           style={{ backgroundColor: brandGold }}
           aria-hidden="true"
         />
       </div>
 
       {/* Tagline centered directly beneath in True Logo Font and Colors */}
-      <div className="flex items-center justify-center gap-1.5 sm:gap-2 mt-1.5 w-full text-center">
+      <div
+        className={`flex items-center justify-center ${
+          isCompact ? 'gap-1 sm:gap-1.5 xl:gap-2 mt-1 sm:mt-1.5' : 'gap-1.5 sm:gap-2 mt-1.5'
+        } w-full text-center`}
+      >
         <span
-          className="w-2.5 sm:w-3.5 h-[1.5px] rounded-full inline-block"
+          className={`${
+            isCompact ? 'w-1.5 min-[375px]:w-2.5 sm:w-3 xl:w-3.5' : 'w-2.5 sm:w-3.5'
+          } h-[1.5px] rounded-full inline-block shrink-0`}
           style={{ backgroundColor: brandGold }}
           aria-hidden="true"
         />
         <span
-          className="text-[9px] sm:text-[10px] font-semibold tracking-[0.25em] uppercase whitespace-nowrap leading-none text-center"
+          className={`${
+            isCompact
+              ? 'text-[7px] min-[375px]:text-[8px] sm:text-[9px] xl:text-[10px] tracking-[0.11em] min-[375px]:tracking-[0.16em] sm:tracking-[0.22em] xl:tracking-[0.25em]'
+              : 'text-[9px] sm:text-[10px] tracking-[0.22em] sm:tracking-[0.25em]'
+          } font-semibold uppercase whitespace-nowrap leading-none text-center`}
           style={{ color: brandTagline }}
         >
           Connecting Through Creativity
         </span>
         <span
-          className="w-2.5 sm:w-3.5 h-[1.5px] rounded-full inline-block"
+          className={`${
+            isCompact ? 'w-1.5 min-[375px]:w-2.5 sm:w-3 xl:w-3.5' : 'w-2.5 sm:w-3.5'
+          } h-[1.5px] rounded-full inline-block shrink-0`}
           style={{ backgroundColor: brandGold }}
           aria-hidden="true"
         />
@@ -101,15 +123,15 @@ export const DivireLogo: React.FC<DivireLogoProps> = ({
 
   // Typography-only variant
   if (variant === 'typography') {
-    return <div className={`flex items-center ${className}`}>{renderTypographyLockup()}</div>;
+    return <div className={`flex items-center ${className}`}>{renderTypographyLockup(false)}</div>;
   }
 
   // Compact variant for Header Navigation (with Emblem + Written Brand Name)
   if (variant === 'compact') {
     return (
-      <div className={`flex items-center gap-3 sm:gap-4 py-1 ${className}`}>
+      <div className={`flex items-center gap-2 min-[375px]:gap-2.5 sm:gap-3 xl:gap-4 py-1 min-w-0 ${className}`}>
         {/* Emblem from True Logo with original image background and rounded card frame */}
-        <div className="relative h-12 w-12 sm:h-14 sm:w-14 rounded-2xl overflow-hidden shrink-0 bg-white p-1 shadow-xs border border-neutral-100 flex items-center justify-center">
+        <div className="relative h-10 w-10 min-[375px]:h-11 min-[375px]:w-11 sm:h-12 sm:w-12 xl:h-14 xl:w-14 rounded-xl sm:rounded-2xl overflow-hidden shrink-0 bg-white p-1 shadow-xs border border-neutral-100 flex items-center justify-center">
           {!imageError ? (
             <img
               src={currentSrc}
@@ -125,7 +147,7 @@ export const DivireLogo: React.FC<DivireLogoProps> = ({
         </div>
 
         {/* Name of marketing agency written in the exact font and colour theme */}
-        {renderTypographyLockup()}
+        {renderTypographyLockup(true)}
       </div>
     );
   }

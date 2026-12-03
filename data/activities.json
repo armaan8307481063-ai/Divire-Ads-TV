@@ -1,5 +1,12 @@
 [
   {
+    "id": "act-1796210229156-egy",
+    "title": "Admin Profile Updated",
+    "description": "Updated administrator personal profile and notification preferences.",
+    "type": "auth",
+    "timestamp": "2026-12-02T11:17:09.156Z"
+  },
+  {
     "id": "act-1796121897565-q7q",
     "title": "Admin Profile Updated",
     "description": "Updated administrator personal profile and notification preferences.",

@@ -89,7 +89,7 @@ export default function App() {
     <ErrorBoundary>
       <FirebaseProvider>
         <SiteContentProvider>
-          <div className="min-h-screen flex flex-col bg-white text-neutral-900 selection:bg-[#D9A51B]/30 selection:text-[#28651B]">
+          <div className="min-h-screen flex flex-col bg-white text-neutral-900 overflow-x-clip selection:bg-[#D9A51B]/30 selection:text-[#28651B]">
         {/* Top Header & Sticky Navigation */}
         <Navbar onOpenAdmin={openAdmin} />
 
@@ -122,7 +122,7 @@ export default function App() {
               type="button"
               onClick={scrollToTop}
               aria-label="Scroll to top of page"
-              className="fixed bottom-20 right-6 z-40 bg-white hover:bg-neutral-50 text-neutral-700 hover:text-[#28651B] p-2.5 rounded-full shadow-md border border-neutral-200 transition-colors duration-200 active:scale-95 cursor-pointer"
+              className="fixed bottom-6 right-4 sm:bottom-8 sm:right-6 z-40 bg-white hover:bg-neutral-50 text-neutral-700 hover:text-[#28651B] p-2.5 rounded-full shadow-md border border-neutral-200 transition-colors duration-200 active:scale-95 cursor-pointer"
             >
               <ArrowUp className="w-4 h-4" />
             </button>

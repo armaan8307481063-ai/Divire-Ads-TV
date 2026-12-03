@@ -8,7 +8,7 @@ export const BrandTaglineStrip: React.FC = () => {
           {/* Subtle gold line on left */}
           <div className="hidden sm:block flex-1 h-[1px] bg-gradient-to-r from-transparent via-[#D9A51B]/60 to-[#D9A51B]" />
           
-          <div className="flex items-center justify-center gap-2 sm:gap-3 text-xs sm:text-sm md:text-base font-semibold tracking-wide sm:tracking-widest uppercase">
+          <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5 sm:gap-3 text-xs sm:text-sm md:text-base font-semibold tracking-wide sm:tracking-widest uppercase">
             <img
               src="/logo.jpg"
               alt="Divire Ads TV"
@@ -18,7 +18,7 @@ export const BrandTaglineStrip: React.FC = () => {
             <span className="text-[#28651B]">DIVIRE</span>
             <span className="text-[#D9A51B] font-extrabold">ADS</span>
             <span className="text-[#28651B]">TV</span>
-            <span className="text-[#D9A51B] mx-1" aria-hidden="true">—</span>
+            <span className="text-[#D9A51B] mx-0.5 sm:mx-1" aria-hidden="true">—</span>
             <span className="text-neutral-700 font-medium tracking-normal sm:tracking-wider normal-case sm:uppercase">
               Connecting Through Creativity
             </span>
