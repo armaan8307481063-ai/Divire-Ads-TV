@@ -35,28 +35,64 @@ import {
 } from '../../types.js';
 
 import { sanitizeToken, getAuthHeaders } from '../../lib/authHeader.js';
+import { apiFetchJson, CLOUD_SESSION_TOKEN } from '../../lib/apiClient.js';
 import {
   subscribeToSupabaseInquiries,
   fetchDirectInquiriesFromSupabase,
+  supabase,
 } from '../../lib/supabase.js';
 import { useFirebase } from '../../context/FirebaseContext.js';
-import { subscribeToFirestoreInquiries } from '../../lib/firebase.js';
+import {
+  subscribeToFirestoreInquiries,
+  fetchInquiriesFromFirestore,
+} from '../../lib/firebase.js';
 
 interface AdminDashboardAppProps {
   onExit?: () => void;
 }
 
+function buildStatsFromInquiries(inquiriesList: ContactInquiry[]): DashboardStats {
+  const total = inquiriesList.length;
+  const newLeads = inquiriesList.filter((i) => i.status === 'New').length;
+  const contactedLeads = inquiriesList.filter((i) => i.status === 'Contacted').length;
+  const convertedLeads = inquiriesList.filter((i) => i.status === 'Converted').length;
+  const conversionRate = total > 0 ? `${((convertedLeads / total) * 100).toFixed(1)}%` : '0.0%';
+
+  return {
+    totalVisitors: 0,
+    visitorsToday: 0,
+    totalInquiries: total,
+    totalSubmissions: total,
+    newLeads,
+    contactedLeads,
+    convertedLeads,
+    activeClients: 0,
+    totalProjects: 0,
+    activeProjects: 0,
+    completedProjects: 0,
+    totalServices: 6,
+    conversionRate,
+    chartData: [
+      { day: 'Mon', visitors: 0, inquiries: 0 },
+      { day: 'Tue', visitors: 0, inquiries: 0 },
+      { day: 'Wed', visitors: 0, inquiries: 0 },
+      { day: 'Thu', visitors: 0, inquiries: 0 },
+      { day: 'Fri', visitors: 0, inquiries: 0 },
+      { day: 'Sat', visitors: 0, inquiries: 0 },
+      { day: 'Sun', visitors: 0, inquiries: total },
+    ],
+  };
+}
+
 export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({ onExit }) => {
-  const [token, setToken] = useState<string | null>(() => {
-    try {
-      return sanitizeToken(localStorage.getItem('divire_admin_token'));
-    } catch {
-      return null;
-    }
-  });
+  const [token, setToken] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [isDark, setIsDark] = useState<boolean>(() => {
-    return localStorage.getItem('divire_admin_theme') === 'dark';
+    try {
+      return localStorage.getItem('divire_admin_theme') === 'dark';
+    } catch {
+      return false;
+    }
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -66,7 +102,31 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({ onExit }) 
   const [inquiries, setInquiries] = useState<ContactInquiry[]>([]);
   const [loadingData, setLoadingData] = useState(false);
   const [profile, setProfile] = useState<AdminProfile | null>(null);
-  const { authReady, isAdminVerified, firestoreConnected } = useFirebase();
+  const { user: firebaseUser, authReady, isAdminVerified, firestoreConnected, signOutFirebase } = useFirebase();
+
+  // Clear any legacy stored token from localStorage and restore verified Firebase admin session if active
+  useEffect(() => {
+    try {
+      localStorage.removeItem('divire_admin_token');
+    } catch {
+      // Ignore storage failures
+    }
+  }, []);
+
+  useEffect(() => {
+    if (authReady && isAdminVerified && firebaseUser && !token) {
+      setToken(CLOUD_SESSION_TOKEN);
+      setProfile({
+        email: firebaseUser.email || 'armaan8307481063@gmail.com',
+        name: firebaseUser.displayName || 'Divire Ads TV Administrator',
+        role: 'Super Admin',
+        avatarUrl: '/logo.jpg',
+        lastLogin: new Date().toISOString(),
+        notifyOnNewLead: true,
+        notifyEmail: firebaseUser.email || 'armaan8307481063@gmail.com',
+      });
+    }
+  }, [authReady, isAdminVerified, firebaseUser, token]);
 
   // Toggle Theme
   useEffect(() => {
@@ -86,41 +146,83 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({ onExit }) 
   const fetchAllData = useCallback(async () => {
     const validToken = sanitizeToken(token);
     if (!validToken) {
-      if (token) {
-        setToken(null);
-        try { localStorage.removeItem('divire_admin_token'); } catch {}
-      }
+      if (token) setToken(null);
       return;
     }
+
+    const loadCloudFallbackData = async () => {
+      const mergedMap = new Map<string, ContactInquiry>();
+
+      try {
+        const directInqs = await fetchDirectInquiriesFromSupabase();
+        directInqs.forEach((item) => mergedMap.set(item.id, item));
+      } catch (directErr) {
+        console.warn('Direct Supabase fetch error:', directErr);
+      }
+
+      if (isAdminVerified) {
+        try {
+          const fsInqs = await fetchInquiriesFromFirestore();
+          fsInqs.forEach((item) => mergedMap.set(item.id, item));
+        } catch (fsErr) {
+          console.warn('Direct Firestore fetch error:', fsErr);
+        }
+      }
+
+      const merged = Array.from(mergedMap.values()).sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+      setInquiries(merged);
+      setStats((prev) => prev || buildStatsFromInquiries(merged));
+      setActivities((prev) =>
+        prev.length > 0
+          ? prev
+          : merged.slice(0, 8).map((inq) => ({
+              id: `cloud-${inq.id}`,
+              title: `Lead: ${inq.brandName}`,
+              description: `${inq.name} requested ${inq.services.join(', ')}`,
+              type: 'inquiry' as const,
+              timestamp: inq.createdAt,
+            }))
+      );
+    };
+
     setLoadingData(true);
     try {
+      if (validToken === CLOUD_SESSION_TOKEN) {
+        await loadCloudFallbackData();
+        return;
+      }
+
       const headers = getAuthHeaders(validToken);
       const [resStats, resActs, resInqs, resProf] = await Promise.all([
-        fetch('/api/admin/stats', { headers }),
-        fetch('/api/admin/activities', { headers }),
-        fetch('/api/admin/inquiries', { headers }),
-        fetch('/api/admin/profile', { headers }),
+        apiFetchJson<{ success?: boolean; data?: DashboardStats }>('/api/admin/stats', { headers }),
+        apiFetchJson<{ success?: boolean; data?: RecentActivity[] }>('/api/admin/activities', { headers }),
+        apiFetchJson<{ success?: boolean; data?: ContactInquiry[] }>('/api/admin/inquiries', { headers }),
+        apiFetchJson<{ success?: boolean; data?: AdminProfile }>('/api/admin/profile', { headers }),
       ]);
 
       if (resStats.status === 401 || resActs.status === 401) {
         setToken(null);
-        try { localStorage.removeItem('divire_admin_token'); } catch {}
         return;
       }
 
-      const jsonStats = await resStats.json();
-      const jsonActs = await resActs.json();
-      const jsonInqs = await resInqs.json();
-      const jsonProf = await resProf.json();
+      if (resStats.endpointUnavailable || resInqs.endpointUnavailable) {
+        await loadCloudFallbackData();
+        return;
+      }
 
-      if (jsonStats.success) setStats(jsonStats.data);
-      if (jsonActs.success) setActivities(jsonActs.data || []);
-      
+      if (resStats.ok && resStats.data?.success && resStats.data.data) {
+        setStats(resStats.data.data);
+      }
+      if (resActs.ok && resActs.data?.success) {
+        setActivities(resActs.data.data || []);
+      }
+
       let loadedInquiries: ContactInquiry[] = [];
-      if (jsonInqs.success && Array.isArray(jsonInqs.data) && jsonInqs.data.length > 0) {
-        loadedInquiries = jsonInqs.data;
+      if (resInqs.ok && resInqs.data?.success && Array.isArray(resInqs.data.data) && resInqs.data.data.length > 0) {
+        loadedInquiries = resInqs.data.data;
       } else {
-        // Direct Supabase fallback
         try {
           const directInqs = await fetchDirectInquiriesFromSupabase();
           if (directInqs.length > 0) {
@@ -132,20 +234,16 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({ onExit }) 
       }
       setInquiries(loadedInquiries);
 
-      if (jsonProf.success) setProfile(jsonProf.data);
+      if (resProf.ok && resProf.data?.success && resProf.data.data) {
+        setProfile(resProf.data.data);
+      }
     } catch (err) {
       console.error('Failed to load admin dashboard data:', err);
-      // Even on fetch error, attempt direct Supabase client query
-      try {
-        const directInqs = await fetchDirectInquiriesFromSupabase();
-        if (directInqs.length > 0) {
-          setInquiries(directInqs);
-        }
-      } catch {}
+      await loadCloudFallbackData();
     } finally {
       setLoadingData(false);
     }
-  }, [token]);
+  }, [token, isAdminVerified]);
 
   useEffect(() => {
     if (token) {
@@ -188,9 +286,18 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({ onExit }) 
     };
   }, [token, authReady, isAdminVerified]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setToken(null);
-    localStorage.removeItem('divire_admin_token');
+    setProfile(null);
+    try {
+      localStorage.removeItem('divire_admin_token');
+    } catch {}
+    if (firebaseUser) {
+      await signOutFirebase();
+    }
+    try {
+      await supabase.auth.signOut();
+    } catch {}
   };
 
   const handleExitToWebsite = () => {
@@ -458,7 +565,7 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({ onExit }) 
               token={token}
               onSelectAsHeroImage={async (url) => {
                 try {
-                  await fetch('/api/admin/content', {
+                  const res = await apiFetchJson('/api/admin/content', {
                     method: 'PUT',
                     headers: {
                       'Content-Type': 'application/json',
@@ -468,8 +575,9 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({ onExit }) 
                       hero: { heroImage: url },
                     }),
                   });
-                  fetchAllData();
-                  alert('Hero image updated successfully on the live website!');
+                  if (res.ok) {
+                    fetchAllData();
+                  }
                 } catch (err) {
                   console.error('Failed to update hero image:', err);
                 }

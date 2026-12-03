@@ -21,7 +21,7 @@ interface FirebaseContextValue {
   analyticsReady: boolean;
   authError: string | null;
   signingIn: boolean;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: () => Promise<User | null>;
   signOutFirebase: () => Promise<void>;
   retestConnection: () => Promise<boolean>;
 }
@@ -34,7 +34,7 @@ const FirebaseContext = createContext<FirebaseContextValue>({
   analyticsReady: false,
   authError: null,
   signingIn: false,
-  signInWithGoogle: async () => {},
+  signInWithGoogle: async () => null,
   signOutFirebase: async () => {},
   retestConnection: async () => false,
 });
@@ -67,15 +67,17 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return () => unsubscribe();
   }, [retestConnection]);
 
-  const signInWithGoogle = useCallback(async () => {
+  const signInWithGoogle = useCallback(async (): Promise<User | null> => {
     setAuthError(null);
     setSigningIn(true);
     try {
-      await signInWithPopup(auth, googleProvider);
+      const cred = await signInWithPopup(auth, googleProvider);
+      return cred.user;
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Firebase Google sign-in failed.';
       setAuthError(msg);
       console.error('Firebase Google sign-in error:', err);
+      return null;
     } finally {
       setSigningIn(false);
     }

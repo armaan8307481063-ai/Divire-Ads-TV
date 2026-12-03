@@ -12,8 +12,13 @@ import {
   Server,
   Code2,
 } from 'lucide-react';
-import { SUPABASE_SQL_SCHEMA, SUPABASE_URL } from '../../lib/supabase.js';
+import {
+  SUPABASE_SQL_SCHEMA,
+  SUPABASE_URL,
+  checkSupabaseConnectionClient,
+} from '../../lib/supabase.js';
 import { getAuthHeaders } from '../../lib/authHeader.js';
+import { apiFetchJson, CLOUD_SESSION_TOKEN } from '../../lib/apiClient.js';
 
 interface SupabaseTabProps {
   token: string;
@@ -35,12 +40,27 @@ export const SupabaseTab: React.FC<SupabaseTabProps> = ({ token }) => {
     setTesting(true);
     setSyncResult(null);
     try {
-      const res = await fetch('/api/admin/supabase-status', {
+      if (token === CLOUD_SESSION_TOKEN) {
+        const directStatus = await checkSupabaseConnectionClient();
+        setStatus(directStatus);
+        return;
+      }
+      const res = await apiFetchJson<{
+        success?: boolean;
+        data?: {
+          connected: boolean;
+          projectUrl: string;
+          tables: Record<string, boolean>;
+          message: string;
+        };
+      }>('/api/admin/supabase-status', {
         headers: getAuthHeaders(token),
       });
-      const json = await res.json();
-      if (json.success && json.data) {
-        setStatus(json.data);
+      if (res.ok && res.data?.success && res.data.data) {
+        setStatus(res.data.data);
+      } else if (res.endpointUnavailable) {
+        const directStatus = await checkSupabaseConnectionClient();
+        setStatus(directStatus);
       }
     } catch (err) {
       console.error('Error checking Supabase:', err);
@@ -53,15 +73,26 @@ export const SupabaseTab: React.FC<SupabaseTabProps> = ({ token }) => {
     setSyncing(true);
     setSyncResult(null);
     try {
-      const res = await fetch('/api/admin/supabase-sync', {
+      if (token === CLOUD_SESSION_TOKEN) {
+        const directStatus = await checkSupabaseConnectionClient();
+        setStatus(directStatus);
+        setSyncResult('Cloud mode is connected directly to Supabase live tables.');
+        return;
+      }
+      const res = await apiFetchJson<{
+        success?: boolean;
+        syncedCount?: number;
+        totalCount?: number;
+      }>('/api/admin/supabase-sync', {
         method: 'POST',
         headers: getAuthHeaders(token),
       });
-      const json = await res.json();
-      if (json.success) {
-        setSyncResult(`Successfully synced ${json.syncedCount} of ${json.totalCount} inquiries into Supabase tables!`);
+      if (res.ok && res.data?.success) {
+        setSyncResult(`Successfully synced ${res.data.syncedCount} of ${res.data.totalCount} inquiries into Supabase tables!`);
+      } else if (res.endpointUnavailable) {
+        setSyncResult('Server batch sync requires the Express backend. New leads already sync directly via the Supabase client.');
       } else {
-        setSyncResult(json.error || 'Failed to sync with Supabase.');
+        setSyncResult(res.error || 'Failed to sync with Supabase.');
       }
     } catch {
       setSyncResult('Network error during Supabase sync.');

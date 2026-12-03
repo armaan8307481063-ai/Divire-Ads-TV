@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { SiteContent } from '../types.js';
+import { apiFetchJson, apiUrl } from '../lib/apiClient.js';
 
 interface SiteContentContextType {
   content: SiteContent | null;
@@ -19,13 +20,12 @@ export const SiteContentProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const fetchContent = useCallback(async () => {
     try {
-      const res = await fetch('/api/content');
-      const json = await res.json();
-      if (json.success && json.data) {
-        setContent(json.data);
+      const res = await apiFetchJson<{ success?: boolean; data?: SiteContent }>('/api/content');
+      if (res.ok && res.data?.success && res.data.data) {
+        setContent(res.data.data);
       }
-    } catch (err) {
-      console.warn('Failed to fetch dynamic site content, using initial layout:', err);
+    } catch {
+      // Initial fallback layout copy remains active
     } finally {
       setLoading(false);
     }
@@ -38,7 +38,7 @@ export const SiteContentProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const hasVisited = sessionStorage.getItem('divire_visitor_hit');
     if (!hasVisited) {
       sessionStorage.setItem('divire_visitor_hit', 'true');
-      fetch('/api/visitor-hit', { method: 'POST' }).catch(() => null);
+      fetch(apiUrl('/api/visitor-hit'), { method: 'POST' }).catch(() => null);
     }
   }, [fetchContent]);
 

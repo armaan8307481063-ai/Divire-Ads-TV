@@ -15,6 +15,7 @@ import { InquiryFormData } from '../types.js';
 import { supabase } from '../lib/supabase.js';
 import { saveInquiryToFirestore, trackFirebaseEvent } from '../lib/firebase.js';
 import { useSiteContent } from '../context/SiteContentContext.js';
+import { apiFetchJson } from '../lib/apiClient.js';
 
 const ENQUIRY_SERVICE_OPTIONS = [
   'Social Media Management',
@@ -94,50 +95,51 @@ export const ContactEnquirySection: React.FC = () => {
     setLoading(true);
 
     try {
-      const res = await fetch('/api/inquiries', {
+      const apiRes = await apiFetchJson<{
+        success?: boolean;
+        inquiry?: { id?: string };
+        error?: string;
+      }>('/api/inquiries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData),
       });
 
-      const json = await res.json();
-
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Failed to submit enquiry. Please try again.');
+      if (!apiRes.ok && !apiRes.endpointUnavailable) {
+        throw new Error(apiRes.error || 'Failed to submit enquiry. Please try again.');
       }
 
-      setSuccessData({
-        id: json.inquiry?.id || 'DIVIRE-ENQ',
-        name: formData.name,
-      });
+      const generatedId = apiRes.data?.inquiry?.id || `divire-${Date.now()}`;
 
       // Direct client-side sync to Supabase backend tables (orders / inquiries) and Firebase Firestore
-      const generatedId = json.inquiry?.id || `divire-${Date.now()}`;
+      const sbPayload = {
+        id: generatedId,
+        name: formData.name.trim(),
+        brand_name: formData.brandName.trim(),
+        email: formData.email.trim().toLowerCase(),
+        phone: formData.phone.trim(),
+        services: formData.services,
+        message: formData.message ? formData.message.trim() : '',
+        status: 'New',
+        created_at: new Date().toISOString(),
+      };
+
+      let supabaseSaved = false;
       try {
-        const sbPayload = {
-          id: generatedId,
-          name: formData.name.trim(),
-          brand_name: formData.brandName.trim(),
-          email: formData.email.trim().toLowerCase(),
-          phone: formData.phone.trim(),
-          services: formData.services,
-          message: formData.message ? formData.message.trim() : '',
-          status: 'New',
-          created_at: new Date().toISOString(),
-        };
+        const { error } = await supabase.from('orders').insert([sbPayload]);
+        if (!error) {
+          supabaseSaved = true;
+        } else if (error.code === 'PGRST205') {
+          const fallbackRes = await supabase.from('inquiries').insert([sbPayload]);
+          supabaseSaved = !fallbackRes.error;
+        }
+      } catch {
+        // Ignore if client-side Supabase is blocked
+      }
 
-        (async () => {
-          try {
-            const { error } = await supabase.from('orders').insert([sbPayload]);
-            if (error && error.code === 'PGRST205') {
-              await supabase.from('inquiries').insert([sbPayload]);
-            }
-          } catch {
-            // Handled silently; backend server already safely stored it
-          }
-        })();
-
-        void saveInquiryToFirestore({
+      let firestoreSaved = false;
+      try {
+        await saveInquiryToFirestore({
           id: generatedId,
           name: formData.name,
           brandName: formData.brandName,
@@ -145,17 +147,25 @@ export const ContactEnquirySection: React.FC = () => {
           phone: formData.phone,
           services: formData.services,
           message: formData.message,
-        }).catch((fbErr) => {
-          console.warn('Firestore inquiry sync warning:', fbErr);
         });
-
-        trackFirebaseEvent('generate_lead', {
-          brand: formData.brandName.trim().slice(0, 60),
-          services_count: formData.services.length,
-        });
-      } catch {
-        // Handled silently
+        firestoreSaved = true;
+      } catch (fbErr) {
+        console.warn('Firestore inquiry sync warning:', fbErr);
       }
+
+      if (apiRes.endpointUnavailable && !supabaseSaved && !firestoreSaved) {
+        throw new Error('Could not submit enquiry at the moment. Please contact us on WhatsApp or call +91 83074-81063.');
+      }
+
+      trackFirebaseEvent('generate_lead', {
+        brand: formData.brandName.trim().slice(0, 60),
+        services_count: formData.services.length,
+      });
+
+      setSuccessData({
+        id: generatedId,
+        name: formData.name,
+      });
 
       // Reset form fields
       setFormData({

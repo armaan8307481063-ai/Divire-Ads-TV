@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { SiteContent, ServiceItem, PortfolioProject, TestimonialItem } from '../../types.js';
 import { getAuthHeaders } from '../../lib/authHeader.js';
+import { apiFetchJson, CLOUD_SESSION_TOKEN } from '../../lib/apiClient.js';
 
 interface ContentManagementTabProps {
   token: string;
@@ -40,15 +41,22 @@ export const ContentManagementTab: React.FC<ContentManagementTabProps> = ({ toke
 
   const fetchContent = async () => {
     setLoading(true);
+    setError(null);
+    if (token === CLOUD_SESSION_TOKEN) {
+      setError('CMS content editing requires the Express backend API (set VITE_API_BASE_URL or use the full-stack server).');
+      setLoading(false);
+      return;
+    }
     try {
-      const res = await fetch('/api/admin/content', {
+      const res = await apiFetchJson<{ success?: boolean; data?: SiteContent }>('/api/admin/content', {
         headers: getAuthHeaders(token),
       });
-      const json = await res.json();
-      if (json.success) {
-        setContent(json.data);
+      if (res.ok && res.data?.success && res.data.data) {
+        setContent(res.data.data);
+      } else {
+        setError(res.error || 'Failed to fetch website content.');
       }
-    } catch (err) {
+    } catch {
       setError('Failed to fetch website content.');
     } finally {
       setLoading(false);
@@ -68,7 +76,7 @@ export const ContentManagementTab: React.FC<ContentManagementTabProps> = ({ toke
     const payload = updatedData ? { ...content, ...updatedData } : content;
 
     try {
-      const res = await fetch('/api/admin/content', {
+      const res = await apiFetchJson<{ success?: boolean; data?: SiteContent; error?: string }>('/api/admin/content', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -77,12 +85,11 @@ export const ContentManagementTab: React.FC<ContentManagementTabProps> = ({ toke
         body: JSON.stringify(payload),
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Failed to save content.');
+      if (!res.ok || !res.data?.success || !res.data.data) {
+        throw new Error(res.error || 'Failed to save content.');
       }
 
-      setContent(json.data);
+      setContent(res.data.data);
       setMessage('Website content updated and published live!');
       onContentSaved();
       setTimeout(() => setMessage(null), 3000);
@@ -162,11 +169,23 @@ export const ContentManagementTab: React.FC<ContentManagementTabProps> = ({ toke
     handleSave({ testimonials: newTestimonials });
   };
 
-  if (loading || !content) {
+  if (loading) {
     return (
       <div className="py-24 text-center">
         <Loader2 className="w-8 h-8 animate-spin text-[#28651B] mx-auto mb-2" />
         <p className="text-xs text-neutral-500">Loading website content editor...</p>
+      </div>
+    );
+  }
+
+  if (!content) {
+    return (
+      <div className="bg-white dark:bg-neutral-800 rounded-3xl p-8 border border-neutral-200 dark:border-neutral-700 text-center space-y-3">
+        <AlertCircle className="w-8 h-8 text-amber-500 mx-auto" />
+        <h2 className="text-base font-bold text-neutral-900 dark:text-white">Website Content Editor Unavailable</h2>
+        <p className="text-xs text-neutral-500 max-w-md mx-auto">
+          {error || 'Unable to connect to the website content API.'}
+        </p>
       </div>
     );
   }

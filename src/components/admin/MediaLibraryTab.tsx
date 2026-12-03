@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { MediaFile } from '../../types.js';
 import { getAuthHeaders } from '../../lib/authHeader.js';
+import { apiFetchJson, CLOUD_SESSION_TOKEN } from '../../lib/apiClient.js';
 
 interface MediaLibraryTabProps {
   token: string;
@@ -34,13 +35,20 @@ export const MediaLibraryTab: React.FC<MediaLibraryTabProps> = ({ token, onSelec
 
   const fetchMedia = async () => {
     setLoading(true);
+    setErrorMessage(null);
+    if (token === CLOUD_SESSION_TOKEN) {
+      setErrorMessage('Media uploads require the Express backend server API (configure VITE_API_BASE_URL to connect your server).');
+      setLoading(false);
+      return;
+    }
     try {
-      const res = await fetch('/api/admin/media', {
+      const res = await apiFetchJson<{ success?: boolean; data?: MediaFile[] }>('/api/admin/media', {
         headers: getAuthHeaders(token),
       });
-      const json = await res.json();
-      if (json.success) {
-        setMediaList(json.data || []);
+      if (res.ok && res.data?.success) {
+        setMediaList(res.data.data || []);
+      } else if (res.error) {
+        setErrorMessage(res.error);
       }
     } catch (err) {
       console.error('Failed to load media:', err);
@@ -65,15 +73,14 @@ export const MediaLibraryTab: React.FC<MediaLibraryTabProps> = ({ token, onSelec
       const formData = new FormData();
       formData.append('file', files[0]);
 
-      const res = await fetch('/api/admin/media/upload', {
+      const res = await apiFetchJson<{ success?: boolean; error?: string }>('/api/admin/media/upload', {
         method: 'POST',
         headers: getAuthHeaders(token),
         body: formData,
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Failed to upload media file.');
+      if (!res.ok || !res.data?.success) {
+        throw new Error(res.error || 'Failed to upload media file.');
       }
 
       setStatusMessage(`"${files[0].name}" uploaded successfully!`);
@@ -89,12 +96,14 @@ export const MediaLibraryTab: React.FC<MediaLibraryTabProps> = ({ token, onSelec
   const handleDeleteMedia = async (id: string, name: string) => {
     if (!window.confirm(`Delete "${name}" from media library?`)) return;
     try {
-      const res = await fetch(`/api/admin/media/${id}`, {
+      const res = await apiFetchJson(`/api/admin/media/${id}`, {
         method: 'DELETE',
         headers: getAuthHeaders(token),
       });
       if (res.ok) {
         setMediaList((prev) => prev.filter((m) => m.id !== id));
+      } else if (res.error) {
+        setErrorMessage(res.error);
       }
     } catch (err) {
       console.error('Error deleting media:', err);

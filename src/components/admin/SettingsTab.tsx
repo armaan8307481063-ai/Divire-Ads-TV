@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { AdminProfile, SiteContent } from '../../types.js';
 import { getAuthHeaders } from '../../lib/authHeader.js';
+import { apiFetchJson, CLOUD_SESSION_TOKEN } from '../../lib/apiClient.js';
 
 interface SettingsTabProps {
   token: string;
@@ -59,12 +60,33 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ token, onProfileUpdate
   const fetchProfile = async () => {
     setLoadingProfile(true);
     try {
-      const res = await fetch('/api/admin/profile', {
+      if (token === CLOUD_SESSION_TOKEN) {
+        setProfile({
+          email: 'armaan8307481063@gmail.com',
+          name: 'Divire Ads TV Administrator',
+          role: 'Super Admin',
+          avatarUrl: '/logo.jpg',
+          lastLogin: new Date().toISOString(),
+          notifyOnNewLead: true,
+          notifyEmail: 'armaan8307481063@gmail.com',
+        });
+        return;
+      }
+      const res = await apiFetchJson<{ success?: boolean; data?: AdminProfile }>('/api/admin/profile', {
         headers: getAuthHeaders(token),
       });
-      const json = await res.json();
-      if (json.success && json.data) {
-        setProfile(json.data);
+      if (res.ok && res.data?.success && res.data.data) {
+        setProfile(res.data.data);
+      } else if (res.endpointUnavailable) {
+        setProfile({
+          email: 'armaan8307481063@gmail.com',
+          name: 'Divire Ads TV Administrator',
+          role: 'Super Admin',
+          avatarUrl: '/logo.jpg',
+          lastLogin: new Date().toISOString(),
+          notifyOnNewLead: true,
+          notifyEmail: 'armaan8307481063@gmail.com',
+        });
       }
     } catch (err) {
       console.error('Failed to fetch profile:', err);
@@ -76,12 +98,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ token, onProfileUpdate
   const fetchSeo = async () => {
     setLoadingSeo(true);
     try {
-      const res = await fetch('/api/admin/content', {
+      if (token === CLOUD_SESSION_TOKEN) return;
+      const res = await apiFetchJson<{ success?: boolean; data?: SiteContent }>('/api/admin/content', {
         headers: getAuthHeaders(token),
       });
-      const json = await res.json();
-      if (json.success && json.data?.seo) {
-        setSeo(json.data.seo);
+      if (res.ok && res.data?.success && res.data.data?.seo) {
+        setSeo(res.data.data.seo);
       }
     } catch (err) {
       console.error('Failed to fetch SEO settings:', err);
@@ -96,7 +118,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ token, onProfileUpdate
     setSavingProfile(true);
     setProfileMsg(null);
     try {
-      const res = await fetch('/api/admin/profile', {
+      const res = await apiFetchJson<{ success?: boolean; data?: AdminProfile }>('/api/admin/profile', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -104,14 +126,18 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ token, onProfileUpdate
         },
         body: JSON.stringify(profile),
       });
-      const json = await res.json();
-      if (json.success) {
+      if (res.ok && res.data?.success) {
         setProfileMsg({ text: 'Admin profile updated successfully!', type: 'success' });
-        if (onProfileUpdated && json.data) {
-          onProfileUpdated(json.data);
+        if (onProfileUpdated && res.data.data) {
+          onProfileUpdated(res.data.data);
         }
       } else {
-        setProfileMsg({ text: json.error || 'Failed to update profile', type: 'error' });
+        setProfileMsg({
+          text: res.endpointUnavailable
+            ? 'Profile editing requires the backend API server.'
+            : res.error || 'Failed to update profile',
+          type: 'error',
+        });
       }
     } catch {
       setProfileMsg({ text: 'Network error updating profile', type: 'error' });
@@ -135,7 +161,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ token, onProfileUpdate
 
     setSavingPassword(true);
     try {
-      const res = await fetch('/api/admin/change-password', {
+      const res = await apiFetchJson<{ success?: boolean }>('/api/admin/change-password', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -143,14 +169,18 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ token, onProfileUpdate
         },
         body: JSON.stringify({ currentPassword, newPassword }),
       });
-      const json = await res.json();
-      if (json.success) {
+      if (res.ok && res.data?.success) {
         setPasswordMsg({ text: 'Password changed successfully! Keep it secure.', type: 'success' });
         setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
       } else {
-        setPasswordMsg({ text: json.error || 'Failed to change password.', type: 'error' });
+        setPasswordMsg({
+          text: res.endpointUnavailable
+            ? 'Password updates require the backend API server.'
+            : res.error || 'Failed to change password.',
+          type: 'error',
+        });
       }
     } catch {
       setPasswordMsg({ text: 'Network error changing password.', type: 'error' });
@@ -164,7 +194,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ token, onProfileUpdate
     setSavingSeo(true);
     setSeoMsg(null);
     try {
-      const res = await fetch('/api/admin/content', {
+      const res = await apiFetchJson<{ success?: boolean }>('/api/admin/content', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -172,11 +202,15 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({ token, onProfileUpdate
         },
         body: JSON.stringify({ seo }),
       });
-      const json = await res.json();
-      if (json.success) {
+      if (res.ok && res.data?.success) {
         setSeoMsg({ text: 'Website SEO metadata saved and published!', type: 'success' });
       } else {
-        setSeoMsg({ text: json.error || 'Failed to update SEO', type: 'error' });
+        setSeoMsg({
+          text: res.endpointUnavailable
+            ? 'SEO metadata editing requires the backend API server.'
+            : res.error || 'Failed to update SEO',
+          type: 'error',
+        });
       }
     } catch {
       setSeoMsg({ text: 'Network error saving SEO settings', type: 'error' });

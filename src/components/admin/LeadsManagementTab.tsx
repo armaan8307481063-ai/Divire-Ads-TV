@@ -21,8 +21,13 @@ import {
 } from 'lucide-react';
 import { ContactInquiry, InquiryStatus } from '../../types.js';
 import { getAuthHeaders, sanitizeToken } from '../../lib/authHeader.js';
+import { apiFetchJson, apiUrl, CLOUD_SESSION_TOKEN } from '../../lib/apiClient.js';
 import { useFirebase } from '../../context/FirebaseContext.js';
 import { updateInquiryInFirestore, deleteInquiryFromFirestore } from '../../lib/firebase.js';
+import {
+  updateInquiryInSupabaseClient,
+  deleteInquiryFromSupabaseClient,
+} from '../../lib/supabase.js';
 
 interface LeadsManagementTabProps {
   inquiries: ContactInquiry[];
@@ -91,15 +96,25 @@ export const LeadsManagementTab: React.FC<LeadsManagementTabProps> = ({
   const handleStatusChange = async (id: string, newStatus: InquiryStatus) => {
     setUpdatingId(id);
     try {
-      const res = await fetch(`/api/admin/inquiries/${id}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          ...getAuthHeaders(token),
-        },
-        body: JSON.stringify({ status: newStatus }),
-      });
-      if (res.ok) {
+      const isCloudOnly = token === CLOUD_SESSION_TOKEN;
+      let shouldSyncCloud = isCloudOnly;
+
+      if (!isCloudOnly) {
+        const res = await apiFetchJson(`/api/admin/inquiries/${id}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getAuthHeaders(token),
+          },
+          body: JSON.stringify({ status: newStatus }),
+        });
+        if (res.ok || res.endpointUnavailable) {
+          shouldSyncCloud = true;
+        }
+      }
+
+      if (shouldSyncCloud) {
+        await updateInquiryInSupabaseClient(id, { status: newStatus });
         if (isAdminVerified) {
           void updateInquiryInFirestore(id, { status: newStatus }).catch((err) =>
             console.warn('Firestore status sync warning:', err)
@@ -117,15 +132,25 @@ export const LeadsManagementTab: React.FC<LeadsManagementTabProps> = ({
   const handleSaveNotes = async (id: string) => {
     setUpdatingId(id);
     try {
-      const res = await fetch(`/api/admin/inquiries/${id}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          ...getAuthHeaders(token),
-        },
-        body: JSON.stringify({ notes: notesDraft }),
-      });
-      if (res.ok) {
+      const isCloudOnly = token === CLOUD_SESSION_TOKEN;
+      let shouldSyncCloud = isCloudOnly;
+
+      if (!isCloudOnly) {
+        const res = await apiFetchJson(`/api/admin/inquiries/${id}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getAuthHeaders(token),
+          },
+          body: JSON.stringify({ notes: notesDraft }),
+        });
+        if (res.ok || res.endpointUnavailable) {
+          shouldSyncCloud = true;
+        }
+      }
+
+      if (shouldSyncCloud) {
+        await updateInquiryInSupabaseClient(id, { notes: notesDraft });
         if (isAdminVerified) {
           void updateInquiryInFirestore(id, { notes: notesDraft }).catch((err) =>
             console.warn('Firestore notes sync warning:', err)
@@ -146,11 +171,21 @@ export const LeadsManagementTab: React.FC<LeadsManagementTabProps> = ({
       return;
     }
     try {
-      const res = await fetch(`/api/admin/inquiries/${id}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(token),
-      });
-      if (res.ok) {
+      const isCloudOnly = token === CLOUD_SESSION_TOKEN;
+      let shouldSyncCloud = isCloudOnly;
+
+      if (!isCloudOnly) {
+        const res = await apiFetchJson(`/api/admin/inquiries/${id}`, {
+          method: 'DELETE',
+          headers: getAuthHeaders(token),
+        });
+        if (res.ok || res.endpointUnavailable) {
+          shouldSyncCloud = true;
+        }
+      }
+
+      if (shouldSyncCloud) {
+        await deleteInquiryFromSupabaseClient(id);
         if (isAdminVerified) {
           void deleteInquiryFromFirestore(id).catch((err) =>
             console.warn('Firestore delete sync warning:', err)
@@ -163,10 +198,72 @@ export const LeadsManagementTab: React.FC<LeadsManagementTabProps> = ({
     }
   };
 
-  const handleExportCsv = () => {
+  const handleExportCsv = async () => {
     const validToken = sanitizeToken(token);
     if (!validToken) return;
-    window.open(`/api/admin/export-csv?token=${encodeURIComponent(validToken)}`, '_blank');
+
+    if (validToken !== CLOUD_SESSION_TOKEN) {
+      try {
+        const res = await fetch(apiUrl('/api/admin/export-csv'), {
+          headers: getAuthHeaders(validToken),
+        });
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (res.ok && ct.includes('text/csv')) {
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `divire_inquiries_${new Date().toISOString().slice(0, 10)}.csv`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          return;
+        }
+      } catch {
+        // Fall through to client-side CSV export
+      }
+    }
+
+    // Cloud/client-side CSV export fallback
+    const escapeCsv = (val: string | number | undefined | null) => {
+      if (val === undefined || val === null) return '""';
+      return `"${String(val).replace(/"/g, '""')}"`;
+    };
+    const headers = [
+      'ID',
+      'Date Submitted',
+      'Client Name',
+      'Brand/Company Name',
+      'Email Address',
+      'Phone / WhatsApp',
+      'Services Requested',
+      'Lead Status',
+      'Internal Notes',
+      'Client Message',
+    ];
+    const rows = inquiries.map((inq) => [
+      escapeCsv(inq.id),
+      escapeCsv(inq.createdAt),
+      escapeCsv(inq.name),
+      escapeCsv(inq.brandName),
+      escapeCsv(inq.email),
+      escapeCsv(inq.phone),
+      escapeCsv(inq.services.join('; ')),
+      escapeCsv(inq.status),
+      escapeCsv(inq.notes || ''),
+      escapeCsv(inq.message || ''),
+    ]);
+    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `divire_inquiries_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   };
 
   const statusColors: Record<InquiryStatus, { bg: string; text: string; border: string }> = {

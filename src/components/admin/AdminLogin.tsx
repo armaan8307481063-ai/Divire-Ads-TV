@@ -13,22 +13,42 @@ import {
   Loader2,
 } from 'lucide-react';
 import { AdminProfile } from '../../types.js';
+import { apiFetchJson, CLOUD_SESSION_TOKEN } from '../../lib/apiClient.js';
+import { supabase } from '../../lib/supabase.js';
+import { isVerifiedAdminEmail, signInWithFirebaseEmail } from '../../lib/firebase.js';
+import { useFirebase } from '../../context/FirebaseContext.js';
+
+const AUTHORIZED_ADMIN_EMAIL = 'armaan8307481063@gmail.com';
 
 interface AdminLoginProps {
-  onLoginSuccess: (token: string, admin: AdminProfile) => void;
+  onLoginSuccess: (token: string, admin: AdminProfile, mode?: 'backend' | 'cloud') => void;
   onBackToWebsite: () => void;
 }
 
+function buildCloudAdminProfile(email: string, name?: string | null): AdminProfile {
+  return {
+    email,
+    name: name || 'Divire Ads TV Administrator',
+    role: 'Super Admin',
+    avatarUrl: '/logo.jpg',
+    lastLogin: new Date().toISOString(),
+    notifyOnNewLead: true,
+    notifyEmail: email,
+  };
+}
+
 export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess, onBackToWebsite }) => {
-  const [email, setEmail] = useState('armaan8307481063@gmail.com');
+  const [email, setEmail] = useState(AUTHORIZED_ADMIN_EMAIL);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const { signInWithGoogle, signOutFirebase, signingIn: googleSigningIn } = useFirebase();
+
   // Forgot password flow
   const [view, setView] = useState<'login' | 'forgot' | 'reset'>('login');
-  const [resetEmail, setResetEmail] = useState('armaan8307481063@gmail.com');
+  const [resetEmail, setResetEmail] = useState(AUTHORIZED_ADMIN_EMAIL);
   const [resetCode, setResetCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [resetMessage, setResetMessage] = useState<string | null>(null);
@@ -37,27 +57,159 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess, onBackTo
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    const normalizedEmail = email.trim();
+    if (!normalizedEmail) {
+      setError('Please enter your administrator email address.');
+      return;
+    }
+    if (!password) {
+      setError('Please enter your administrator password.');
+      return;
+    }
+
     setLoading(true);
 
     try {
-      const res = await fetch('/api/admin/login', {
+      // 1. Primary custom backend authentication (passes raw password untouched to preserve special chars)
+      const apiRes = await apiFetchJson<{
+        success?: boolean;
+        token?: string;
+        admin?: AdminProfile;
+        error?: string;
+      }>('/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), password }),
+        body: JSON.stringify({ email: normalizedEmail, password }),
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Invalid administrator credentials.');
+      if (apiRes.ok && apiRes.data?.success && apiRes.data?.token) {
+        onLoginSuccess(
+          apiRes.data.token,
+          apiRes.data.admin || buildCloudAdminProfile(normalizedEmail),
+          'backend'
+        );
+        return;
       }
 
-      localStorage.setItem('divire_admin_token', json.token);
-      onLoginSuccess(json.token, json.admin);
+      // If the custom backend responded with valid JSON (e.g. 400/401 incorrect credentials), surface its message
+      if (!apiRes.endpointUnavailable) {
+        throw new Error(apiRes.error || 'Incorrect administrator email or password.');
+      }
+
+      // 2. Fallback when deployed on static Firebase Hosting (where /api/* is unavailable or returns HTML)
+      let cloudAuthReason: string | null = null;
+      let providerNotConfigured = false;
+
+      // 2a. Try Supabase Auth SDK (signInWithPassword handles all special characters cleanly)
+      try {
+        const { data: sbData, error: sbError } = await supabase.auth.signInWithPassword({
+          email: normalizedEmail,
+          password,
+        });
+
+        if (!sbError && sbData?.session && sbData.user) {
+          const userEmail = (sbData.user.email || '').trim().toLowerCase();
+          if (userEmail !== AUTHORIZED_ADMIN_EMAIL) {
+            await supabase.auth.signOut();
+            throw new Error('This account is not authorized as a Divire Ads TV administrator.');
+          }
+          onLoginSuccess(
+            CLOUD_SESSION_TOKEN,
+            buildCloudAdminProfile(sbData.user.email || normalizedEmail),
+            'cloud'
+          );
+          return;
+        }
+
+        if (sbError) {
+          cloudAuthReason = sbError.message;
+        }
+      } catch (sbCatch) {
+        if (sbCatch instanceof Error && sbCatch.message.includes('not authorized')) {
+          throw sbCatch;
+        }
+      }
+
+      // 2b. Try Firebase Email/Password Auth SDK
+      try {
+        const fbCred = await signInWithFirebaseEmail(normalizedEmail, password);
+        const fbUser = fbCred.user;
+        const fbEmail = (fbUser.email || '').trim().toLowerCase();
+        if (fbEmail !== AUTHORIZED_ADMIN_EMAIL) {
+          await signOutFirebase();
+          throw new Error('This account is not authorized as a Divire Ads TV administrator.');
+        }
+        onLoginSuccess(
+          CLOUD_SESSION_TOKEN,
+          buildCloudAdminProfile(fbUser.email || normalizedEmail, fbUser.displayName),
+          'cloud'
+        );
+        return;
+      } catch (fbErr: unknown) {
+        const fbCode =
+          typeof fbErr === 'object' && fbErr !== null && 'code' in fbErr
+            ? String((fbErr as { code: unknown }).code)
+            : '';
+
+        if (fbErr instanceof Error && fbErr.message.includes('not authorized')) {
+          throw fbErr;
+        }
+        if (fbCode === 'auth/operation-not-allowed') {
+          providerNotConfigured = true;
+        } else if (
+          fbCode === 'auth/wrong-password' ||
+          fbCode === 'auth/invalid-credential' ||
+          fbCode === 'auth/user-not-found'
+        ) {
+          cloudAuthReason = 'Incorrect administrator email or password.';
+        } else if (fbCode === 'auth/too-many-requests') {
+          throw new Error('Too many failed sign-in attempts. Please wait a few minutes and try again.');
+        }
+      }
+
+      if (apiRes.isHtml && providerNotConfigured) {
+        throw new Error(
+          'This static Firebase site cannot reach /api/admin/login (HTML was returned instead of JSON). Use "Continue with Google" below or configure VITE_API_BASE_URL to point to your Express server.'
+        );
+      }
+
+      if (cloudAuthReason === 'Invalid login credentials' || cloudAuthReason === 'Incorrect administrator email or password.') {
+        throw new Error(
+          apiRes.isHtml
+            ? 'Incorrect email/password for cloud authentication, or /api/admin/login is unavailable on this static host. You can also sign in with Google below.'
+            : 'Incorrect administrator email or password.'
+        );
+      }
+
+      throw new Error(
+        apiRes.error || cloudAuthReason || 'Unable to sign in. Please verify your credentials or sign in with Google below.'
+      );
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Login failed. Please check your credentials.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleGoogleAdminLogin = async () => {
+    setError(null);
+    const firebaseUser = await signInWithGoogle();
+    if (!firebaseUser) return;
+
+    if (!isVerifiedAdminEmail(firebaseUser.email, firebaseUser.emailVerified)) {
+      await signOutFirebase();
+      setError(
+        `Access denied for ${firebaseUser.email || 'this Google account'}. Please sign in with ${AUTHORIZED_ADMIN_EMAIL}.`
+      );
+      return;
+    }
+
+    onLoginSuccess(
+      CLOUD_SESSION_TOKEN,
+      buildCloudAdminProfile(firebaseUser.email || AUTHORIZED_ADMIN_EMAIL, firebaseUser.displayName),
+      'cloud'
+    );
   };
 
   const handleRequestReset = async (e: React.FormEvent) => {
@@ -67,19 +219,29 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess, onBackTo
     setLoading(true);
 
     try {
-      const res = await fetch('/api/admin/forgot-password', {
+      const apiRes = await apiFetchJson<{
+        success?: boolean;
+        code?: string;
+        message?: string;
+        error?: string;
+      }>('/api/admin/forgot-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: resetEmail.trim() }),
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Failed to request reset code.');
+      if (apiRes.endpointUnavailable) {
+        throw new Error(
+          'Password reset OTP requires the backend server API. On static Firebase Hosting, please use Google Sign-In below.'
+        );
       }
 
-      setGeneratedCodeHint(json.code || null);
-      setResetMessage(json.message || 'Verification code sent!');
+      if (!apiRes.ok || !apiRes.data?.success) {
+        throw new Error(apiRes.error || 'Failed to request reset code.');
+      }
+
+      setGeneratedCodeHint(apiRes.data.code || null);
+      setResetMessage(apiRes.data.message || 'Verification code sent!');
       setView('reset');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error generating reset code.');
@@ -95,15 +257,21 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess, onBackTo
     setLoading(true);
 
     try {
-      const res = await fetch('/api/admin/reset-password', {
+      const apiRes = await apiFetchJson<{
+        success?: boolean;
+        error?: string;
+      }>('/api/admin/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code: resetCode.trim(), newPassword }),
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Failed to reset password.');
+      if (apiRes.endpointUnavailable) {
+        throw new Error('Password reset endpoint is unavailable on this static host.');
+      }
+
+      if (!apiRes.ok || !apiRes.data?.success) {
+        throw new Error(apiRes.error || 'Failed to reset password.');
       }
 
       setResetMessage('Password reset successfully! You can now log in.');
@@ -255,7 +423,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess, onBackTo
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || googleSigningIn}
                 className="w-full mt-2 py-3 bg-[#28651B] hover:bg-[#1C4813] text-white font-bold text-sm rounded-xl transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70"
               >
                 {loading ? (
@@ -266,6 +434,46 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onLoginSuccess, onBackTo
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
+              </button>
+
+              <div className="relative py-2">
+                <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                  <div className="w-full border-t border-neutral-200" />
+                </div>
+                <div className="relative flex justify-center text-[11px] uppercase tracking-wider">
+                  <span className="bg-white px-2.5 text-neutral-400 font-semibold">or</span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleGoogleAdminLogin}
+                disabled={loading || googleSigningIn}
+                className="w-full py-2.5 px-4 bg-white hover:bg-neutral-50 text-neutral-800 font-semibold text-xs sm:text-sm rounded-xl border border-neutral-300 transition-colors flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-70 shadow-2xs"
+              >
+                {googleSigningIn ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-[#28651B]" />
+                ) : (
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#4285F4"
+                      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                    />
+                  </svg>
+                )}
+                <span>Continue with Google (Firebase Admin)</span>
               </button>
             </form>
           )}

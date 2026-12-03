@@ -81,6 +81,33 @@ const upload = multer({
 // Middleware
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
+
+// Explicit origin allowlist for cross-origin API access (e.g., Firebase Hosting -> backend)
+const ALLOWED_CORS_ORIGINS = new Set<string>(
+  [
+    'https://divire-ads-tv.web.app',
+    'https://divire-ads-tv.firebaseapp.com',
+    process.env.APP_URL,
+    process.env.CORS_ORIGIN,
+  ]
+    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+    .map((v) => v.trim().replace(/\/+$/, ''))
+);
+
+app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+  const origin = req.headers.origin;
+  if (origin && ALLOWED_CORS_ORIGINS.has(origin.replace(/\/+$/, ''))) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  }
+  if (req.method === 'OPTIONS') {
+    return res.status(204).end();
+  }
+  next();
+});
+
 app.use('/Images', express.static(path.resolve(__dirname, 'Images')));
 app.use('/uploads', express.static(UPLOAD_DIR));
 
@@ -279,21 +306,30 @@ Submitted At: ${newInquiry.createdAt}
 
 // POST /api/admin/login
 app.post('/api/admin/login', (req: Request, res: Response) => {
-  const { email, password } = req.body;
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const { email, password } = body as { email?: unknown; password?: unknown };
   const profile = getAdminProfile();
 
-  if (!password || !verifyAdminPassword(password)) {
-    return res.status(401).json({ success: false, error: 'Incorrect administrator password.' });
+  if (typeof email !== 'string' || !email.trim()) {
+    return res.status(400).json({ success: false, error: 'Please enter your administrator email address.' });
   }
 
-  // If email is provided, verify match (case-insensitive)
-  if (email && String(email).trim().toLowerCase() !== profile.email.toLowerCase()) {
-    return res.status(401).json({ success: false, error: 'Email address does not match admin records.' });
+  // Keep raw password characters intact (including spaces, punctuation, and symbols)
+  if (typeof password !== 'string' || password.length === 0) {
+    return res.status(400).json({ success: false, error: 'Please enter your administrator password.' });
+  }
+
+  if (email.trim().toLowerCase() !== profile.email.trim().toLowerCase()) {
+    return res.status(401).json({ success: false, error: 'Incorrect administrator email or password.' });
+  }
+
+  if (!verifyAdminPassword(password)) {
+    return res.status(401).json({ success: false, error: 'Incorrect administrator email or password.' });
   }
 
   updateAdminProfile({ lastLogin: new Date().toISOString() });
 
-  return res.json({
+  return res.status(200).json({
     success: true,
     token: ADMIN_SESSION_SECRET,
     admin: getAdminProfile(),
@@ -769,6 +805,32 @@ app.post('/api/admin/supabase-sync', requireAdmin, async (_req: Request, res: Re
       error: err instanceof Error ? err.message : 'Failed to sync inquiries to Supabase',
     });
   }
+});
+
+// ---------------------------------------------------------------------------
+// API JSON FALLBACKS (NEVER SERVE HTML FOR /api/*)
+// ---------------------------------------------------------------------------
+app.all('/api/*', (_req: Request, res: Response) => {
+  return res.status(404).json({
+    success: false,
+    error: 'Requested API endpoint not found.',
+  });
+});
+
+app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
+  if (!req.path.startsWith('/api')) {
+    return next(err);
+  }
+  const errObj = err as { status?: number; statusCode?: number; type?: string; message?: string };
+  const status = errObj?.status || errObj?.statusCode || (errObj?.type === 'entity.parse.failed' ? 400 : 500);
+  const message =
+    errObj?.type === 'entity.parse.failed'
+      ? 'Invalid JSON request body.'
+      : errObj?.message || 'Unexpected server error.';
+  return res.status(status).json({
+    success: false,
+    error: message,
+  });
 });
 
 // ---------------------------------------------------------------------------

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { Client, MarketingProject, ProjectStatus, ClientStatus } from '../../types.js';
 import { getAuthHeaders } from '../../lib/authHeader.js';
+import { apiFetchJson, CLOUD_SESSION_TOKEN } from '../../lib/apiClient.js';
 
 interface ClientsProjectsTabProps {
   token: string;
@@ -28,6 +29,7 @@ export const ClientsProjectsTab: React.FC<ClientsProjectsTabProps> = ({ token })
   const [clients, setClients] = useState<Client[]>([]);
   const [projects, setProjects] = useState<MarketingProject[]>([]);
   const [loading, setLoading] = useState(true);
+  const [apiNotice, setApiNotice] = useState<string | null>(null);
 
   // Modals
   const [showClientModal, setShowClientModal] = useState<Client | null>(null);
@@ -35,17 +37,25 @@ export const ClientsProjectsTab: React.FC<ClientsProjectsTabProps> = ({ token })
 
   const fetchData = async () => {
     setLoading(true);
+    setApiNotice(null);
+    if (token === CLOUD_SESSION_TOKEN) {
+      setApiNotice('Client & project CRM requires the Express backend API (configure VITE_API_BASE_URL to connect your server).');
+      setLoading(false);
+      return;
+    }
     try {
       const headers = getAuthHeaders(token);
       const [resClients, resProjects] = await Promise.all([
-        fetch('/api/admin/clients', { headers }),
-        fetch('/api/admin/projects', { headers }),
+        apiFetchJson<{ success?: boolean; data?: Client[] }>('/api/admin/clients', { headers }),
+        apiFetchJson<{ success?: boolean; data?: MarketingProject[] }>('/api/admin/projects', { headers }),
       ]);
-      const jsonClients = await resClients.json();
-      const jsonProjects = await resProjects.json();
 
-      if (jsonClients.success) setClients(jsonClients.data || []);
-      if (jsonProjects.success) setProjects(jsonProjects.data || []);
+      if (resClients.endpointUnavailable || resProjects.endpointUnavailable) {
+        setApiNotice('Client & project API endpoints are unavailable on this static host.');
+      } else {
+        if (resClients.ok && resClients.data?.success) setClients(resClients.data.data || []);
+        if (resProjects.ok && resProjects.data?.success) setProjects(resProjects.data.data || []);
+      }
     } catch (err) {
       console.error('Failed to load clients and projects:', err);
     } finally {
@@ -64,7 +74,7 @@ export const ClientsProjectsTab: React.FC<ClientsProjectsTabProps> = ({ token })
       const url = isEdit ? `/api/admin/clients/${clientData.id}` : '/api/admin/clients';
       const method = isEdit ? 'PUT' : 'POST';
 
-      const res = await fetch(url, {
+      const res = await apiFetchJson(url, {
         method,
         headers: { 'Content-Type': 'application/json', ...getAuthHeaders(token) },
         body: JSON.stringify(clientData),
@@ -72,6 +82,8 @@ export const ClientsProjectsTab: React.FC<ClientsProjectsTabProps> = ({ token })
       if (res.ok) {
         setShowClientModal(null);
         fetchData();
+      } else if (res.error) {
+        setApiNotice(res.error);
       }
     } catch (err) {
       console.error('Error saving client:', err);
@@ -81,7 +93,7 @@ export const ClientsProjectsTab: React.FC<ClientsProjectsTabProps> = ({ token })
   const handleDeleteClient = async (id: string, name: string) => {
     if (!window.confirm(`Delete client "${name}"?`)) return;
     try {
-      await fetch(`/api/admin/clients/${id}`, {
+      await apiFetchJson(`/api/admin/clients/${id}`, {
         method: 'DELETE',
         headers: getAuthHeaders(token),
       });
@@ -98,7 +110,7 @@ export const ClientsProjectsTab: React.FC<ClientsProjectsTabProps> = ({ token })
       const url = isEdit ? `/api/admin/projects/${projectData.id}` : '/api/admin/projects';
       const method = isEdit ? 'PUT' : 'POST';
 
-      const res = await fetch(url, {
+      const res = await apiFetchJson(url, {
         method,
         headers: { 'Content-Type': 'application/json', ...getAuthHeaders(token) },
         body: JSON.stringify(projectData),
@@ -106,6 +118,8 @@ export const ClientsProjectsTab: React.FC<ClientsProjectsTabProps> = ({ token })
       if (res.ok) {
         setShowProjectModal(null);
         fetchData();
+      } else if (res.error) {
+        setApiNotice(res.error);
       }
     } catch (err) {
       console.error('Error saving project:', err);
@@ -114,7 +128,7 @@ export const ClientsProjectsTab: React.FC<ClientsProjectsTabProps> = ({ token })
 
   const handleUpdateProjectStatus = async (id: string, status: ProjectStatus) => {
     try {
-      await fetch(`/api/admin/projects/${id}`, {
+      await apiFetchJson(`/api/admin/projects/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...getAuthHeaders(token) },
         body: JSON.stringify({ status }),
@@ -128,7 +142,7 @@ export const ClientsProjectsTab: React.FC<ClientsProjectsTabProps> = ({ token })
   const handleDeleteProject = async (id: string, title: string) => {
     if (!window.confirm(`Delete project "${title}"?`)) return;
     try {
-      await fetch(`/api/admin/projects/${id}`, {
+      await apiFetchJson(`/api/admin/projects/${id}`, {
         method: 'DELETE',
         headers: getAuthHeaders(token),
       });
@@ -208,6 +222,13 @@ export const ClientsProjectsTab: React.FC<ClientsProjectsTabProps> = ({ token })
           )}
         </div>
       </div>
+
+      {apiNotice && (
+        <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+          <span>{apiNotice}</span>
+        </div>
+      )}
 
       {/* Segmented Control */}
       <div className="flex items-center gap-2 border-b border-neutral-200 dark:border-neutral-700 pb-2">

@@ -199,3 +199,63 @@ export function subscribeToSupabaseInquiries(onChange: () => void): () => void {
     return () => {};
   }
 }
+
+export async function updateInquiryInSupabaseClient(
+  id: string,
+  updates: { status?: InquiryStatus; notes?: string }
+): Promise<boolean> {
+  const payload: Record<string, unknown> = {
+    updated_at: new Date().toISOString(),
+  };
+  if (updates.status !== undefined) payload.status = updates.status;
+  if (updates.notes !== undefined) payload.notes = updates.notes;
+
+  for (const table of ['orders', 'inquiries']) {
+    try {
+      const { error } = await supabase.from(table).update(payload).eq('id', id);
+      if (!error) return true;
+    } catch {
+      // Try next table
+    }
+  }
+  return false;
+}
+
+export async function deleteInquiryFromSupabaseClient(id: string): Promise<boolean> {
+  for (const table of ['orders', 'inquiries']) {
+    try {
+      const { error } = await supabase.from(table).delete().eq('id', id);
+      if (!error) return true;
+    } catch {
+      // Try next table
+    }
+  }
+  return false;
+}
+
+export async function checkSupabaseConnectionClient(): Promise<{
+  connected: boolean;
+  projectUrl: string;
+  tables: Record<string, boolean>;
+  message: string;
+}> {
+  const tables: Record<string, boolean> = { orders: false, inquiries: false };
+  for (const table of ['orders', 'inquiries']) {
+    try {
+      const { error } = await supabase.from(table).select('id').limit(1);
+      tables[table] = !error;
+    } catch {
+      tables[table] = false;
+    }
+  }
+  const anyConnected = tables.orders || tables.inquiries;
+  return {
+    connected: anyConnected,
+    projectUrl: SUPABASE_URL,
+    tables,
+    message: anyConnected
+      ? 'Connected directly to Supabase client backend.'
+      : 'Supabase client could not query orders/inquiries tables.',
+  };
+}
+

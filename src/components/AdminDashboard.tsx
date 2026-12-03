@@ -32,6 +32,7 @@ import {
 } from '../lib/supabase.js';
 
 import { sanitizeToken, getAuthHeaders } from '../lib/authHeader.js';
+import { apiFetchJson, apiUrl } from '../lib/apiClient.js';
 
 interface AdminDashboardProps {
   isOpen: boolean;
@@ -39,13 +40,8 @@ interface AdminDashboardProps {
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose }) => {
-  const [token, setToken] = useState<string | null>(() => {
-    try {
-      return sanitizeToken(localStorage.getItem('divire_admin_token'));
-    } catch {
-      return null;
-    }
-  });
+  const [token, setToken] = useState<string | null>(null);
+  const [emailInput, setEmailInput] = useState('armaan8307481063@gmail.com');
   const [passwordInput, setPasswordInput] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginLoading, setLoginLoading] = useState(false);
@@ -64,10 +60,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
   const fetchInquiries = useCallback(async () => {
     const validToken = sanitizeToken(token);
     if (!validToken) {
-      if (token) {
-        setToken(null);
-        try { localStorage.removeItem('divire_admin_token'); } catch {}
-      }
+      if (token) setToken(null);
       return;
     }
     setLoadingInquiries(true);
@@ -80,19 +73,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
       const qs = params.toString();
       const endpoint = qs ? `/api/admin/inquiries?${qs}` : '/api/admin/inquiries';
 
-      const res = await fetch(endpoint, {
+      const res = await apiFetchJson<{
+        success?: boolean;
+        data?: ContactInquiry[];
+        stats?: { total: number; new: number; contacted: number; converted: number; archived: number };
+      }>(endpoint, {
         headers: getAuthHeaders(validToken),
       });
 
       if (res.status === 401 || res.status === 403) {
         setToken(null);
-        try { localStorage.removeItem('divire_admin_token'); } catch {}
         return;
       }
 
-      const json = await res.json();
-      if (json && json.success) {
-        let loaded = json.data || [];
+      if (res.ok && res.data?.success) {
+        let loaded = res.data.data || [];
         if (loaded.length === 0) {
           try {
             const direct = await fetchDirectInquiriesFromSupabase();
@@ -100,7 +95,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
           } catch {}
         }
         setInquiries(loaded);
-        if (json.stats) setStats(json.stats);
+        if (res.data.stats) setStats(res.data.stats);
+      } else if (res.endpointUnavailable) {
+        const direct = await fetchDirectInquiriesFromSupabase();
+        setInquiries(direct);
       }
     } catch (err) {
       console.error('Failed to load inquiries:', err);
@@ -134,19 +132,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
     setLoginLoading(true);
 
     try {
-      const res = await fetch('/api/admin/login', {
+      const res = await apiFetchJson<{ success?: boolean; token?: string; error?: string }>('/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: passwordInput }),
+        body: JSON.stringify({ email: emailInput.trim(), password: passwordInput }),
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Invalid credentials');
+      if (!res.ok || !res.data?.success || !res.data.token) {
+        throw new Error(res.error || 'Invalid credentials');
       }
 
-      setToken(json.token);
-      localStorage.setItem('divire_admin_token', json.token);
+      setToken(res.data.token);
       setPasswordInput('');
     } catch (err: unknown) {
       if (err instanceof Error) {
@@ -161,7 +157,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
 
   const handleLogout = () => {
     setToken(null);
-    localStorage.removeItem('divire_admin_token');
   };
 
   const handleStatusChange = async (id: string, newStatus: InquiryStatus) => {
@@ -169,7 +164,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
     if (!validToken) return;
     setStatusUpdatingId(id);
     try {
-      const res = await fetch(`/api/admin/inquiries/${id}`, {
+      const res = await apiFetchJson(`/api/admin/inquiries/${id}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -195,7 +190,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
     const validToken = sanitizeToken(token);
     if (!validToken) return;
     try {
-      const res = await fetch(`/api/admin/inquiries/${id}`, {
+      const res = await apiFetchJson(`/api/admin/inquiries/${id}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -223,7 +218,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
     }
 
     try {
-      const res = await fetch(`/api/admin/inquiries/${id}`, {
+      const res = await apiFetchJson(`/api/admin/inquiries/${id}`, {
         method: 'DELETE',
         headers: getAuthHeaders(validToken),
       });
@@ -237,11 +232,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
     }
   };
 
-  const handleExportCsv = () => {
+  const handleExportCsv = async () => {
     const validToken = sanitizeToken(token);
     if (!validToken) return;
-    // Download directly via authenticated endpoint
-    window.open(`/api/admin/export-csv?token=${encodeURIComponent(validToken)}`, '_blank');
+    try {
+      const res = await fetch(apiUrl('/api/admin/export-csv'), {
+        headers: getAuthHeaders(validToken),
+      });
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      if (res.ok && !contentType.includes('text/html')) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `divire-inquiries-${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+    } catch (err) {
+      console.error('Failed to export CSV:', err);
+    }
   };
 
   const [supabaseStatus, setSupabaseStatus] = useState<{
@@ -262,12 +274,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
     setTestingSupabase(true);
     setSyncMessage(null);
     try {
-      const res = await fetch('/api/admin/supabase-status', {
+      const res = await apiFetchJson<{
+        success?: boolean;
+        data?: {
+          connected: boolean;
+          projectUrl: string;
+          tables: Record<string, boolean>;
+          message: string;
+        };
+      }>('/api/admin/supabase-status', {
         headers: getAuthHeaders(validToken),
       });
-      const json = await res.json();
-      if (json.success && json.data) {
-        setSupabaseStatus(json.data);
+      if (res.ok && res.data?.success && res.data.data) {
+        setSupabaseStatus(res.data.data);
       }
     } catch (err) {
       console.error('Failed to test Supabase:', err);
@@ -282,15 +301,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
     setSyncingSupabase(true);
     setSyncMessage(null);
     try {
-      const res = await fetch('/api/admin/supabase-sync', {
+      const res = await apiFetchJson<{
+        success?: boolean;
+        syncedCount?: number;
+        totalCount?: number;
+        error?: string;
+      }>('/api/admin/supabase-sync', {
         method: 'POST',
         headers: getAuthHeaders(validToken),
       });
-      const json = await res.json();
-      if (json.success) {
-        setSyncMessage(`Synced ${json.syncedCount} of ${json.totalCount} enquiries to Supabase!`);
+      if (res.ok && res.data?.success) {
+        setSyncMessage(`Synced ${res.data.syncedCount} of ${res.data.totalCount} enquiries to Supabase!`);
       } else {
-        setSyncMessage(json.error || 'Sync failed');
+        setSyncMessage(res.error || 'Sync failed');
       }
     } catch (err) {
       setSyncMessage(err instanceof Error ? err.message : 'Error syncing');
@@ -372,6 +395,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
               )}
 
               <form onSubmit={handleLogin} className="space-y-4">
+                <div>
+                  <input
+                    type="email"
+                    placeholder="Enter Administrator Email"
+                    value={emailInput}
+                    onChange={(e) => setEmailInput(e.target.value)}
+                    required
+                    className="w-full px-4 py-3 rounded-xl border border-neutral-300 bg-white focus:outline-hidden focus:ring-2 focus:ring-[#28651B] text-sm text-neutral-900"
+                  />
+                </div>
                 <div>
                   <input
                     type="password"
