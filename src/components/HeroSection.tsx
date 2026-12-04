@@ -1,10 +1,14 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Share2, Video, Target, ArrowRight, MessageCircle, Sparkles, Globe } from 'lucide-react';
 import { useSiteContent } from '../context/SiteContentContext.js';
+import defaultHeroImage from '../assets/images/hero_digital_marketing_1791888552925.jpg';
 
 interface HeroSectionProps {
   onFillFormClick: () => void;
 }
+
+const FALLBACK_HERO_PUBLIC_PATH = '/logo.jpg';
+const PUBLIC_HERO_IMAGE_PATH = '/Images/hero_digital_marketing_1791888552925.jpg';
 
 export const HeroSection: React.FC<HeroSectionProps> = ({ onFillFormClick }) => {
   const { content } = useSiteContent();
@@ -16,11 +20,36 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onFillFormClick }) => 
   const headlineEnd = hero?.headlineEnd || 'People Remember.';
   const description = hero?.description || 'Creative content, social media growth & strategic marketing for ambitious brands.';
   const primaryCta = hero?.primaryCtaText || 'Get Started';
-  const rawHeroImg = hero?.heroImage;
-  const heroImg =
-    !rawHeroImg || rawHeroImg === '/src/assets/images/hero_digital_marketing_1791888552925.jpg'
-      ? '/Images/hero_digital_marketing_1791888552925.jpg'
-      : rawHeroImg;
+
+  const rawHeroImg = hero?.heroImage?.trim();
+  const isDefaultHeroPath =
+    !rawHeroImg ||
+    rawHeroImg.toLowerCase().includes('hero_digital_marketing_1791888552925');
+
+  const primaryHeroImg = isDefaultHeroPath ? defaultHeroImage : rawHeroImg;
+
+  const fallbackQueue = useMemo(() => {
+    const candidates = [
+      primaryHeroImg,
+      defaultHeroImage,
+      PUBLIC_HERO_IMAGE_PATH,
+      FALLBACK_HERO_PUBLIC_PATH,
+    ];
+    return candidates.filter((src, idx) => Boolean(src) && candidates.indexOf(src) === idx);
+  }, [primaryHeroImg]);
+
+  const [fallbackIndex, setFallbackIndex] = useState(0);
+
+  useEffect(() => {
+    setFallbackIndex(0);
+  }, [primaryHeroImg]);
+
+  const heroImgSrc = fallbackQueue[fallbackIndex] || FALLBACK_HERO_PUBLIC_PATH;
+
+  const handleHeroImageError = () => {
+    setFallbackIndex((prev) => (prev + 1 < fallbackQueue.length ? prev + 1 : prev));
+  };
+
   const whatsappUrl = content?.socialLinks?.whatsapp || "https://wa.me/918307481063?text=Hi%20Divire%20Ads%20TV,%20I'd%20like%20to%20discuss%20marketing%20for%20my%20brand.";
 
   // Service cards from content.services (top 3)
@@ -158,11 +187,12 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onFillFormClick }) => 
               <div className="relative z-10 rounded-2xl overflow-hidden bg-white shadow-xl border border-neutral-200/80 p-2 sm:p-2.5">
                 <div className="relative rounded-xl overflow-hidden aspect-4/3 bg-neutral-100">
                   <img
-                    src={heroImg}
+                    src={heroImgSrc}
                     alt="Divire Ads TV creative workspace with editing suite and social media growth showcase"
                     className="w-full h-full object-cover object-center"
                     referrerPolicy="no-referrer"
                     loading="eager"
+                    onError={handleHeroImageError}
                   />
                   {/* Subtle lighting vignette */}
                   <div
